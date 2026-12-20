@@ -15,6 +15,7 @@ not public; this file lists, in one or two lines each, every decision the app's 
 | D-047 | Fixes after a review: links from Connect are checked before import, the local SOCKS port is random and password-protected, the routing preset sends everything through the VPN, no backup and no cleartext, Connect cannot get stuck, the "Block leaks" hint, and "Apps that skip the VPN". |
 | D-056 | Settings → "Send a message": a problem, an idea, or anything else, sent to the admin with the account's nickname and, only if the user chooses, the connection report. The server keeps messages 30 days and deletes them with the account; at most 5 a day. |
 | D-057 | The app is in English and Persian; it follows the phone's language, and Settings → Language can choose either. |
+| D-068 | After a start, a mode switch, or a network change, the app checks that the internet answers through the VPN (a small Google test page, no address lookup at a third party), reloads the core once if not, and then says so. UDP (name lookups) shares one connection to the server; TCP keeps Vision without mux. |
 
 ## Files named in comments that are not in this repository
 

@@ -28,6 +28,9 @@ interface ChaparPlatform {
     /** Asks the daemon for its state. A daemon that is not there is reported as not running. */
     fun queryServiceState()
 
+    /** Asks the daemon to load a small page through the VPN; the answer is a MeasureDelay event with [requestId]. */
+    fun checkTunnel(requestId: String)
+
     fun stopVpn()
 
     /** Switches the running core to the selected profile without closing the VPN interface. */
@@ -59,6 +62,12 @@ class AndroidChaparPlatform(private val app: AngApplication) : ChaparPlatform {
         // An ordered broadcast tells whether a daemon received it; a plain one (MainRepository's own query when
         // it starts) gets no answer at all when the daemon died, and the screen would keep showing "Connected".
         MessageHelper.sendMsg2ServiceForResult(app, AppConfig.MSG_REGISTER_CLIENT, "") { handled ->
+            if (!handled) local.trySend(MainServiceEvent.StateNotRunning)
+        }
+    }
+
+    override fun checkTunnel(requestId: String) {
+        MessageHelper.sendMsg2ServiceForResult(app, AppConfig.MSG_MEASURE_DELAY, requestId) { handled ->
             if (!handled) local.trySend(MainServiceEvent.StateNotRunning)
         }
     }

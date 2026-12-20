@@ -130,6 +130,7 @@ class ChaparActivity : BaseComponentActivity() {
             ChaparAction.SaveBypass -> viewModel.saveBypass()
             ChaparAction.CloseBypass -> viewModel.closeBypass()
             ChaparAction.OpenVpnSettings -> openVpnSettings()
+            ChaparAction.RetryTunnelCheck -> viewModel.retryTunnelCheck()
             ChaparAction.OpenFeedback -> viewModel.openFeedback()
             is ChaparAction.SetFeedbackKind -> viewModel.setFeedbackKind(action.kind)
             is ChaparAction.SetFeedbackText -> viewModel.setFeedbackText(action.text)

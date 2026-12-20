@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.chapar
 
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.ui.main.MainServiceEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,6 +44,8 @@ class ChaparViewModelTest {
         val successes = mutableListOf<Int>()
         override fun initAssets() = Unit
         override fun queryServiceState() { queries++ }
+        val checks = mutableListOf<String>()
+        override fun checkTunnel(requestId: String) { checks += requestId }
         override fun stopVpn() { stops++ }
         override fun reloadVpn() { reloads++ }
         override fun restartVpn(onNotRunning: () -> Unit) { restarts += onNotRunning }
@@ -115,6 +118,7 @@ class ChaparViewModelTest {
             bypass,
             { listOf(InstalledApp("com.bank", "Bank")) },
             dispatcher,
+            now = { 0L },
         )
     }
 
@@ -456,5 +460,53 @@ class ChaparViewModelTest {
         assertEquals(ChaparLanguage.SYSTEM, ChaparLanguage.fromCode(null))
         assertEquals(ChaparLanguage.SYSTEM, ChaparLanguage.fromCode("de"))
         assertEquals(AccountError.FEEDBACK_LIMIT, ChaparAccount.errorFor("feedback_limit"))
+    }
+
+    // ---- does the internet answer through the VPN (D-068)
+
+    private fun TestScope.answerCheck(delayMillis: Long) =
+        emit(MainServiceEvent.MeasureDelayResult(ConnectionTestResult(delayMillis), platform.checks.last()))
+
+    @Test
+    fun `a start is checked and the result reaches the screen`() = runTest(dispatcher) {
+        connected()
+        assertEquals(TunnelHealth.CHECKING, state.tunnel)
+        answerCheck(120)
+        assertEquals(TunnelHealth.OK, state.tunnel)
+        assertEquals(0, platform.reloads)
+    }
+
+    @Test
+    fun `a dead tunnel is reloaded once, then shown, and the VPN stays on`() = runTest(dispatcher) {
+        connected()
+        val stops = platform.stops
+        answerCheck(-1)
+        assertEquals(1, platform.reloads)
+        emit(MainServiceEvent.StateStartSuccess)
+        answerCheck(-1)
+        assertEquals(TunnelHealth.DEAD, state.tunnel)
+        assertEquals(ConnectionState.Connected, state.connection)
+        assertEquals(1, platform.reloads)
+        assertEquals(stops, platform.stops)
+        vm.retryTunnelCheck()
+        runCurrent()
+        assertEquals(TunnelHealth.CHECKING, state.tunnel)
+        answerCheck(90)
+        assertEquals(TunnelHealth.OK, state.tunnel)
+    }
+
+    @Test
+    fun `a mode switch drops the running check, and a disconnect clears the result`() = runTest(dispatcher) {
+        connected()
+        val old = platform.checks.last()
+        vm.selectMode(ChaparMode.TOR)
+        runCurrent()
+        emit(MainServiceEvent.MeasureDelayResult(ConnectionTestResult(50), old))
+        assertEquals(TunnelHealth.UNKNOWN, state.tunnel)
+        emit(MainServiceEvent.StateStartSuccess)
+        assertEquals(TunnelHealth.CHECKING, state.tunnel)
+        vm.toggleConnection()
+        runCurrent()
+        assertEquals(TunnelHealth.UNKNOWN, state.tunnel)
     }
 }

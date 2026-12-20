@@ -9,6 +9,10 @@
     <string name="chapar_status_disconnecting">Disconnecting…</string>
     <string name="chapar_status_failed">Could not connect</string>
     <string name="chapar_failed_hint">Check your internet connection and try again.</string>
+    <string name="chapar_status_checking">Checking the connection…</string>
+    <string name="chapar_status_no_internet">Connected, but the internet does not respond</string>
+    <string name="chapar_no_internet_hint">The VPN stays on and nothing leaves outside it. Check your phone\'s internet, then try again or switch the mode.</string>
+    <string name="chapar_action_retry">Try again</string>
 
     <string name="chapar_hint_connect">Tap to connect</string>
     <string name="chapar_hint_disconnect">Tap to disconnect</string>

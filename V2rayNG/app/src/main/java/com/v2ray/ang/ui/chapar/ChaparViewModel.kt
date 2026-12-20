@@ -3,6 +3,7 @@ package com.v2ray.ang.ui.chapar
 import android.app.Application
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -49,6 +50,8 @@ class ChaparViewModel(
     private val installedApps: () -> List<InstalledApp>,
     /** Storage, network, and package-manager work; a test passes its own dispatcher. */
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Monotonic milliseconds; a test passes its own clock. */
+    now: () -> Long = { SystemClock.elapsedRealtime() },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ChaparUiState())
@@ -76,6 +79,15 @@ class ChaparViewModel(
 
     /** The activity asked the service to start during the current Connect. */
     private var startSent = false
+
+    private val tunnelCheck = TunnelCheck(
+        scope = viewModelScope,
+        request = platform::checkTunnel,
+        reload = platform::reloadVpn,
+        record = { diagnostics.record(it, _uiState.value.selectedMode) },
+        show = { health -> _uiState.update { it.copy(tunnel = health) } },
+        now = now,
+    )
 
     init {
         viewModelScope.launch {
@@ -118,6 +130,28 @@ class ChaparViewModel(
         val after = _uiState.value.connection
         if (after != ConnectionState.Connecting && after != ConnectionState.Disconnecting) watchdog?.cancel()
         recordConnectionChange(before.connection, after, before.selectedMode)
+        updateTunnelCheck(event)
+    }
+
+    private fun updateTunnelCheck(event: MainServiceEvent) {
+        val state = _uiState.value
+        val connected = state.connection == ConnectionState.Connected
+        when (event) {
+            MainServiceEvent.StateStartSuccess -> if (connected) tunnelCheck.onConnected(state.selectedMode)
+            MainServiceEvent.StateRunning -> if (connected) tunnelCheck.onStillRunning(state.selectedMode)
+            is MainServiceEvent.MeasureDelayResult -> tunnelCheck.onResult(event.requestId, event.result.delayMillis >= 0)
+            is MainServiceEvent.MeasureDelayCancelled -> tunnelCheck.onCancelled(event.requestId)
+            MainServiceEvent.StateStopSuccess,
+            MainServiceEvent.StateNotRunning,
+            is MainServiceEvent.StateStartFailure -> tunnelCheck.cancel()
+            else -> Unit
+        }
+    }
+
+    /** "Try again" while the VPN is on but the internet does not answer through it. */
+    fun retryTunnelCheck() {
+        val state = _uiState.value
+        if (state.connection == ConnectionState.Connected) tunnelCheck.retry(state.selectedMode)
     }
 
     /** Re-reads the account and usage, and asks the daemon whether the VPN still runs. Called on start and on resume. */
@@ -159,6 +193,7 @@ class ChaparViewModel(
             ConnectionState.Connecting -> cancelConnection()
             ConnectionState.Disconnecting -> Unit
             ConnectionState.Connected -> {
+                tunnelCheck.cancel()
                 _uiState.update { it.copy(connection = ConnectionState.Disconnecting) }
                 startWatchdog()
                 platform.stopVpn()
@@ -384,6 +419,7 @@ class ChaparViewModel(
     private fun stopIfHoldingTunnel() {
         if (_uiState.value.mayHoldTunnel) {
             watchdog?.cancel()
+            tunnelCheck.cancel()
             platform.stopVpn()
             _uiState.update { it.copy(connection = ConnectionState.Disconnected) }
         }
@@ -426,7 +462,12 @@ class ChaparViewModel(
             "Account: ${(state.account as? AccountState.SignedIn)?.nickname ?: "signed out"}",
             "Mode: ${state.selectedMode.label}",
             "Now: " + when (state.connection) {
-                ConnectionState.Connected -> "connected"
+                ConnectionState.Connected -> when (state.tunnel) {
+                    TunnelHealth.OK -> "connected, internet works"
+                    TunnelHealth.CHECKING -> "connected, checking"
+                    TunnelHealth.DEAD -> "connected, no internet"
+                    TunnelHealth.UNKNOWN -> "connected"
+                }
                 ConnectionState.Connecting -> "connecting"
                 ConnectionState.Disconnecting -> "disconnecting"
                 ConnectionState.Disconnected -> "not connected"
@@ -526,6 +567,7 @@ class ChaparViewModel(
             _uiState.update { it.copy(selectedGuid = guid) }
             if (_uiState.value.connection == ConnectionState.Connected) {
                 diagnostics.record(ChaparEvent.MODE_SWITCHED, mode)
+                tunnelCheck.cancel()
                 platform.reloadVpn()
             }
         }
@@ -572,6 +614,7 @@ class ChaparViewModel(
             // an app taken off the list must not keep using the real address until the next Connect.
             if (changed && _uiState.value.connection == ConnectionState.Connected) {
                 diagnostics.record(ChaparEvent.BYPASS_APPLIED)
+                tunnelCheck.cancel()
                 _uiState.update { it.copy(connection = ConnectionState.Connecting) }
                 startWatchdog()
                 platform.restartVpn {

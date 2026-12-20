@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
@@ -711,7 +712,11 @@ private fun HomeContent(state: ChaparUiState, account: AccountState.SignedIn, on
         when (connection) {
             ConnectionState.Disconnected -> R.string.chapar_status_disconnected
             ConnectionState.Connecting -> R.string.chapar_status_connecting
-            ConnectionState.Connected -> R.string.chapar_status_connected
+            ConnectionState.Connected -> when (state.tunnel) {
+                TunnelHealth.CHECKING -> R.string.chapar_status_checking
+                TunnelHealth.DEAD -> R.string.chapar_status_no_internet
+                TunnelHealth.UNKNOWN, TunnelHealth.OK -> R.string.chapar_status_connected
+            }
             ConnectionState.Disconnecting -> R.string.chapar_status_disconnecting
             is ConnectionState.Failed -> R.string.chapar_status_failed
         }
@@ -764,6 +769,24 @@ private fun HomeContent(state: ChaparUiState, account: AccountState.SignedIn, on
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                 )
+            }
+        }
+        if (connection == ConnectionState.Connected && state.tunnel == TunnelHealth.DEAD) {
+            Spacer(Modifier.height(16.dp))
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Text(stringResource(R.string.chapar_no_internet_hint), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(
+                        onClick = { onAction(ChaparAction.RetryTunnelCheck) },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer),
+                        modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.chapar_action_retry)) }
+                }
             }
         }
         Spacer(Modifier.height(40.dp))

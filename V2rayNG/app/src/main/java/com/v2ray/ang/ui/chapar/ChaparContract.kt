@@ -30,12 +30,19 @@ sealed interface ConnectionState {
     data class Failed(val message: String?) : ConnectionState
 }
 
+/**
+ * Whether the internet answers through the VPN. Only meaningful while [ConnectionState.Connected]: that state
+ * alone says that the core on the phone runs, not that traffic passes (D-068).
+ */
+enum class TunnelHealth { UNKNOWN, CHECKING, OK, DEAD }
+
 data class ChaparUiState(
     /** False until the stored profiles were read once; the screen shows nothing before that. */
     val loaded: Boolean = false,
     val profiles: List<ChaparProfile> = emptyList(),
     val selectedGuid: String? = null,
     val connection: ConnectionState = ConnectionState.Disconnected,
+    val tunnel: TunnelHealth = TunnelHealth.UNKNOWN,
     val account: AccountState = AccountState.Loading,
     /** A sign-in, nickname, sign-out, or deletion request is in flight. */
     val busy: Boolean = false,
@@ -77,6 +84,9 @@ sealed interface ChaparAction {
     /** Big button: connect when stopped, disconnect when running. Handled by the activity. */
     data object ToggleConnection : ChaparAction
     data class SelectMode(val mode: ChaparMode) : ChaparAction
+
+    /** "Try again" when the VPN is on but the internet does not answer through it. */
+    data object RetryTunnelCheck : ChaparAction
 
     /** Google sign-in (verified Gmail, D-041). Handled by the activity, which needs an Activity context. */
     data object SignIn : ChaparAction

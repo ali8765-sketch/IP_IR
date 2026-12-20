@@ -13,8 +13,9 @@
 خیلی از سایت‌ها و خدمات ایرانی، مثل بانک‌ها، سامانه‌های دولتی، فروشگاه‌ها و درگاه‌های پرداخت، کسی را که از خارج وصل می‌شود راه نمی‌دهند. با روشن کردن چاپار، سایت‌های ایرانی شما را با **آی‌پی ایران** می‌بینند، انگار داخل ایران هستید.
 
 - ثبت‌نام رایگان است و فقط با حساب Gmail انجام می‌شود.
-- هر حساب هر ماه حجم رایگان دارد و اپ مصرف شما را نشان می‌دهد.
-- سایت‌های غیرایرانی از سرور ما در اروپا باز می‌شوند.
+- فعلاً محدودیت حجم و سرعت نداریم و اپ مصرف شما را نشان می‌دهد.
+- در حالت ایران همهٔ سایت‌ها از سرور ما در ایران باز می‌شوند. سایت‌هایی که در ایران فیلتر هستند، مثل یوتیوب، اینستاگرام و تلگرام، در این حالت باز نمی‌شوند.
+- اپ بعد از وصل شدن بررسی می‌کند که اینترنت واقعاً از داخل VPN کار می‌کند و اگر نکند به شما می‌گوید.
 - حالت Tor برای حریم خصوصی بیشتر اختیاری است.
 - ممکن است چند سایت یا درگاه پرداخت ایرانی آی‌پی سرور ما را قبول نکنند.
 - چاپار برای استفاده از داخل ایران ساخته نشده است.
@@ -24,7 +25,7 @@
 چاپار در **مرحلهٔ اول راه‌اندازی** است:
 
 - ظرفیت فعلاً محدود است. وقتی تکمیل شود، ثبت‌نام موقتاً بسته می‌شود. در مرحله‌های بعد ظرفیت بیشتر می‌شود.
-- برای **دانلود سنگین و مداوم** (فیلم، تورنت، فایل‌های بزرگ) ساخته نشده است. کاربرد اصلی‌اش استفاده از سایت‌ها و خدمات ایرانی است. ما سرعت را محدود نمی‌کنیم، اما سهم ماهانه محدود است و در حالت ایران سرعت واقعی به اینترنت بین‌المللی ایران بستگی دارد.
+- برای **دانلود سنگین و مداوم** (فیلم، تورنت، فایل‌های بزرگ) ساخته نشده است. کاربرد اصلی‌اش استفاده از سایت‌ها و خدمات ایرانی است. ما سرعت و حجم را محدود نمی‌کنیم، اما در حالت ایران سرعت واقعی به اینترنت بین‌المللی ایران بستگی دارد.
 
 **دانلود:** [آخرین نسخه](https://github.com/ali8765-sketch/IP_IR/releases/latest)
 
@@ -35,15 +36,15 @@
 Chapar is a free Android app for Iranians who live outside Iran, and **not just another VPN**. Ordinary VPNs give
 you a foreign IP address to get around filtering; Chapar does the opposite. Its main purpose: Iranian websites and services
 that refuse visitors from abroad (banks, government services, shops, payment gateways) see an **Iranian IP
-address**, as if you were in Iran. Other websites are reached through our server in Europe. It is not meant for
+address**, as if you were in Iran. It is not meant for
 use inside Iran, and a few Iranian sites or payment gateways may still refuse our server's address.
 
 ### Early test phase
 
 Chapar is in its **first launch phase**: places are limited for now (sign-up closes for a while when the service is full)
 and will grow in later phases. It is **not meant for heavy, continuous downloads** (films, torrents, large
-files); its purpose is Iranian sites and services. There is no speed limit from us, but the
-monthly allowance is limited, and in Iran mode the real speed depends on the international internet in Iran.
+files); its purpose is Iranian sites and services. We set no speed or data limit for now, but in
+Iran mode the real speed depends on the international internet in Iran.
 
 This repository is the complete source code of the Android app, published so that anyone can check what the
 app does, build it themselves, and compare it with the APK we publish.
@@ -57,7 +58,9 @@ An outside code audit and what we changed after it: [AUDIT-FIXES.md](AUDIT-FIXES
 ## What the app does
 
 - You sign in with a Google account (a verified `@gmail.com` address) and choose a nickname.
-- Each account gets a monthly allowance. The app shows how much you have used.
+- The app shows how much data you have used this month.
+- After connecting, it checks that the internet really answers through the VPN. If it does not, the app reconnects
+  once by itself and then tells you. The VPN stays on meanwhile, so nothing leaves outside it.
 - Two modes:
   - **Iran mode** (default): all your web traffic leaves through our server in Iran, so every website sees an
     Iranian address (banking and government sites work). Sites that are blocked in Iran, such as YouTube,
@@ -69,7 +72,7 @@ An outside code audit and what we changed after it: [AUDIT-FIXES.md](AUDIT-FIXES
 
 ## What the app sends, and to whom
 
-The app talks to three places. You can check each one in the code under
+The app talks to these places. You can check each one in the code under
 `V2rayNG/app/src/main/java/com/v2ray/ang/ui/chapar/`:
 
 | To | What | Where in the code |
@@ -77,16 +80,16 @@ The app talks to three places. You can check each one in the code under
 | Google | Google sign-in on your phone (Android Credential Manager). | `ChaparActivity.kt` |
 | Our API (HTTPS only) | `POST /api/v1/auth/google`: the sign-in token from Google and your nickname. The server checks the token, uses the email address once to check it is a verified Gmail address, and stores only a hash of your Google account ID and your nickname. `GET /api/v1/me`: your account status and usage. `POST /api/v1/connect`: a fresh connection key every time you connect. `POST /api/v1/feedback`: only when you send a message from Settings, its text, its kind (problem, idea, other), and, only if you tick the box, the connection report. `POST /api/v1/logout` and `DELETE /api/v1/me`: sign out and delete your account. | `ChaparApi.kt`, `ChaparRepository.kt` |
 | Our VPN server | Your traffic, encrypted (VLESS + REALITY, TLS 1.3). | the Xray core |
+| Google, **through the VPN** | The connection check: an empty test page (`generate_204`) after you connect, switch modes, or change networks, and when you come back to the app after more than five minutes. Google sees the VPN's exit address, not yours. | `TunnelCheck.kt`, `CoreServiceManager.kt` |
 
 Name lookups (DNS), so you know who sees them:
 
 - To reach our API and our VPN server, the phone looks up their name with your network's normal DNS, outside
   the VPN, each time you sign in or connect (`HttpUtil.kt`, `CoreConfigManager.kt`). Your network sees that
   you look up that name.
-- While connected, your apps' lookups (sent to `1.1.1.1` on the VPN interface) are taken by the core, which
-  asks Cloudflare over DNS over HTTPS (`cloudflare-dns.com`) **through the VPN**. Cloudflare sees our
-  server's address, not yours (`AppConfig.kt`: `DNS_VPN`, `DNS_PROXY`; `CoreConfigManager.kt`:
-  `configureDns`, and the port-53 rule to `dns-out`).
+- While connected, your apps' lookups (sent to `1.1.1.1` on the VPN interface) go **through the VPN** to our
+  server, over one shared connection (`ChaparMux.kt`). In Iran mode our server asks Cloudflare or Google over DNS
+  over HTTPS; they see our server's address, not yours. In Tor mode the Tor network looks the names up.
 
 The app accepts connection settings only from our own API, only for our own server, and only with REALITY
 and the exact settings our server sends; anything that would turn off encryption or certificate checks, or
@@ -128,7 +131,7 @@ The first commit of this repository's own work sits directly on top of v2rayNG's
 
 - New: the Chapar screens and logic in `ui/chapar/` (sign-in, connect, modes, settings, apps that skip the VPN),
   their tests in `src/test/.../ui/chapar/`, `handler/ChaparRouting.kt` (tested against the shipped preset in
-  `ChaparRoutingTest.kt`), `handler/SocksSession.kt`, `strings_chapar.xml`, the icon, and the build settings
+  `ChaparRoutingTest.kt`), `handler/ChaparMux.kt`, `handler/SocksSession.kt`, `strings_chapar.xml`, the icon, and the build settings
   in `chapar.local.properties.example`.
 - Turned off for safety: importing links, QR codes, and URL schemes from other apps (those screens are no longer
   exported, and the camera permission is gone); starting at boot; exported broadcast receivers; cloud backup of
@@ -138,7 +141,8 @@ The first commit of this repository's own work sits directly on top of v2rayNG's
 - Changed: the local SOCKS port is random and password-protected, and the core opens it before the tunnel
   connects to it; the core's access log is off; the core's config is never written to a file, and the
   tunnel's config file (which holds the local SOCKS password) is deleted five seconds after the tunnel
-  starts; switching modes reloads the core without dropping the tunnel; core starts, stops, and reloads run
+  starts; switching modes reloads the core without dropping the tunnel; the
+  connection test no longer asks a third party for the address; core starts, stops, and reloads run
   one at a time; the routing sends everything through the VPN except apps you choose.
 - Removed upstream files that do not apply to Chapar: the v2rayNG privacy policy, store metadata, and CI
   workflows. Upstream's agent guide is kept as [AGENTS.md](AGENTS.md) with a Chapar section on top; the
@@ -148,7 +152,7 @@ The first commit of this repository's own work sits directly on top of v2rayNG's
 
 - The local SOCKS inbound checks the password for TCP only. Xray accepts UDP packets on that port from any app
   on the phone once the tunnel has opened its UDP session; those packets still leave through the VPN, and count
-  toward your monthly data (`SocksSession.kt`).
+  as your data (`SocksSession.kt`).
 - "Apps that skip the VPN" works per Android user ID: an app that shares its ID with a chosen app (rare, mostly
   system apps) skips the VPN too. The screen says so.
 
