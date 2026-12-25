@@ -76,6 +76,13 @@ object LauncherManager {
         }
     }
 
+    /** Chapar: applies a changed list of apps that skip the VPN to the running service, or [startIfStopped]. */
+    fun rebuildInterfaceOrStart(context: Context, startIfStopped: () -> Unit) {
+        MessageHelper.sendMsg2ServiceForResult(context, AppConfig.MSG_STATE_REBUILD, "") { handled ->
+            if (!handled) startIfStopped()
+        }
+    }
+
     @Throws(Exception::class)
     private fun startContextService(context: Context) {
         // Note: isRunning check is removed here to avoid loading Native libraries in the UI process.

@@ -30,8 +30,19 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 @SuppressLint("VpnServicePolicy")
 class CoreVpnService : VpnService(), ServiceControl {
+    // Chapar: rebuildInterface runs on the core's lifecycle thread, everything else on the main thread.
+    @Volatile
     private lateinit var mInterface: ParcelFileDescriptor
+
+    @Volatile
     private var isRunning = false
+
+    /** Chapar: the last value given to Android, for a rebuilt interface. */
+    @Volatile
+    private var underlyingNetworks: Array<Network>? = null
+
+    /** Chapar: guards the tunnel and the interface while one is replaced, so that a stop cannot leave a new tunnel behind. */
+    private val interfaceLock = Any()
     private var tun2SocksService: Tun2SocksControl? = null
     private val isStartingLock = AtomicBoolean(false)
 
@@ -141,6 +152,7 @@ class CoreVpnService : VpnService(), ServiceControl {
     }
 
     override fun setUnderlyingNetworks(networks: Array<Network>?): Boolean {
+        underlyingNetworks = networks
         return super<VpnService>.setUnderlyingNetworks(networks)
     }
 
@@ -181,21 +193,12 @@ class CoreVpnService : VpnService(), ServiceControl {
         // Configure app-specific settings (session name and per-app proxy)
         configurePerAppProxy(builder)
 
-        // Close the old interface since the parameters have been changed
-        try {
-            if (::mInterface.isInitialized) {
-                mInterface.close()
-            }
-        } catch (e: Exception) {
-            LogUtil.w(AppConfig.TAG, "Failed to close old interface", e)
-        }
-
         // Configure platform-specific features
         configurePlatformFeatures(builder)
 
         // Create a new interface using the builder and save the parameters
         try {
-            mInterface = builder.establish()!!
+            replaceInterface(builder)
             isRunning = true
             return true
         } catch (e: Exception) {
@@ -203,6 +206,44 @@ class CoreVpnService : VpnService(), ServiceControl {
             stopAllService()
         }
         return false
+    }
+
+    /**
+     * Chapar: establishes the new interface first and closes the old one afterwards. Android then moves the apps
+     * from one to the other (VpnService.Builder.establish); the other way round they would use the ordinary
+     * network in between.
+     */
+    private fun replaceInterface(builder: Builder, beforeClosingOld: () -> Unit = {}) {
+        val new = builder.establish() ?: error("VPN permission is gone")
+        val old = if (::mInterface.isInitialized) mInterface else null
+        beforeClosingOld()
+        mInterface = new
+        try {
+            old?.close()
+        } catch (e: Exception) {
+            LogUtil.w(AppConfig.TAG, "Failed to close old interface", e)
+        }
+    }
+
+    /**
+     * Chapar: applies a changed list of apps that skip the VPN. The new interface is made while the old one still
+     * works, so a failure here changes nothing. Then the tunnel moves over; for that moment the new interface takes
+     * the apps' traffic, which waits: blocked, not exposed.
+     */
+    override fun rebuildInterface(): ParcelFileDescriptor? = synchronized(interfaceLock) {
+        if (!isRunning || !::mInterface.isInitialized) return null
+        try {
+            val builder = Builder()
+            configureNetworkSettings(builder)
+            configurePerAppProxy(builder)
+            configurePlatformFeatures(builder)
+            builder.setUnderlyingNetworks(underlyingNetworks) // a new interface does not inherit it
+            replaceInterface(builder) { tun2SocksService?.stopTun2Socks() } // waits until nothing reads the old one
+            if (runTun2socks()) mInterface else null
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to rebuild the VPN interface", e)
+            null
+        }
     }
 
     /**
@@ -339,10 +380,12 @@ class CoreVpnService : VpnService(), ServiceControl {
 //        val info = loadVpnNetworkInfo(configName, emptyInfo)!! + (lastNetworkInfo ?: emptyInfo)
 //        saveVpnNetworkInfo(configName, info)
         unlockStart()
-        isRunning = false
+        synchronized(interfaceLock) {
+            isRunning = false
 
-        tun2SocksService?.stopTun2Socks()
-        tun2SocksService = null
+            tun2SocksService?.stopTun2Socks()
+            tun2SocksService = null
+        }
 
         RootLanSharing.stopClientSharing(this)
 

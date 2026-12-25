@@ -235,6 +235,18 @@ class ChaparAccountServiceTest {
     }
 
     @Test
+    fun anEndedSessionIsNotADeletedAccount() {
+        session.save("sess", "sunrise_42")
+        signedInBackend()
+        service.connect()
+        backend.routes["DELETE" to "/api/v1/me"] = 401 to """{"error":"signed_out"}"""
+        assertEquals(AccountError.SIGNED_OUT, service.deleteAccount())
+        assertNull(session.token)
+        assertTrue(repository.profiles().isEmpty())
+        assertEquals(AccountError.SIGNED_OUT, service.deleteAccount()) // no session at all
+    }
+
+    @Test
     fun unconfiguredApiNeverSendsAnything() {
         val unconfigured = ChaparAccountService(ChaparApi("", backend.client), session, repository, "")
         assertEquals(ChaparAccountService.SignInOutcome.Failed(AccountError.NETWORK), unconfigured.signIn("t", null))

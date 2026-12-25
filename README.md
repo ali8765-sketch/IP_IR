@@ -57,7 +57,7 @@ The app talks to these places. You can check each one in the code under
 | To | What | Where in the code |
 |---|---|---|
 | Google | Google sign-in on your phone (Android Credential Manager). | `ChaparActivity.kt` |
-| Our API (HTTPS only) | `POST /api/v1/auth/google`: the sign-in token from Google and your nickname. The server checks the token, uses the email address once to check it is a verified Gmail address, and stores only a hash of your Google account ID and your nickname. `GET /api/v1/me`: your account status and usage. `POST /api/v1/connect`: a fresh connection key every time you connect. `POST /api/v1/feedback`: only when you send a message from Settings, its text, its kind (problem, idea, other), and, only if you tick the box, the connection report. `POST /api/v1/logout` and `DELETE /api/v1/me`: sign out and delete your account. | `ChaparApi.kt`, `ChaparRepository.kt` |
+| Our API (HTTPS only) | `POST /api/v1/auth/google`: the sign-in token from Google and your nickname. The server checks the token, uses the email address once to check it is a verified Gmail address, and stores a hash of your Google account ID, your nickname, and what the [privacy policy](https://chapar.deepimpact.tech/privacy) lists (usage of the month, connection keys, sessions, messages you send). `GET /api/v1/me`: your account status and usage. `POST /api/v1/connect`: a fresh connection key every time you connect. `POST /api/v1/feedback`: only when you send a message from Settings, its text, its kind (problem, idea, other), and, only if you tick the box, the connection report. `POST /api/v1/logout` and `DELETE /api/v1/me`: sign out and delete your account. | `ChaparApi.kt`, `ChaparRepository.kt` |
 | Our VPN server | Your traffic, encrypted (VLESS + REALITY, TLS 1.3). | the Xray core |
 | Google, **through the VPN** | The connection check: an empty test page (`generate_204`) after you connect, switch modes, or change networks, and when you come back to the app after more than five minutes. Google sees the VPN's exit address, not yours. | `TunnelCheck.kt`, `CoreServiceManager.kt` |
 
@@ -139,10 +139,12 @@ The first commit of this repository's own work sits directly on top of v2rayNG's
 
 1. Clone with the native dependencies:
    `git clone --recursive <this repository>`
-2. Build the two native parts, as v2rayNG does: `libv2ray.aar` from `AndroidLibXrayLite` (Go and gomobile; see
-   that project's README) into `V2rayNG/app/libs/`, and the tunnel with `./compile-hevtun.sh` (Android NDK).
-   The AAR also carries the routing data (`geoip.dat`, `geosite.dat`, `geoip-only-cn-private.dat`), which
-   that project's build downloads; the app has no copy of its own. Compare them with ours with
+2. Build the two native parts: `libv2ray.aar` with `core/build-core.sh` (Docker; it uses `AndroidLibXrayLite` at the
+   pinned commit, the Xray version that it names, and the newer libraries in `core/dependencies.txt`), then copy it
+   into `V2rayNG/app/libs/`; and the tunnel with `./compile-hevtun.sh` (Android NDK). To use your own changed version of
+   the LGPL library `AndroidLibXrayLite`, change it there and build again.
+   The AAR also carries the routing data (`geoip.dat`, `geosite.dat`, `geoip-only-cn-private.dat`) of that project's
+   release; the app has no copy of its own. Compare them with ours with
    `unzip -l <apk> 'assets/*.dat'` and `sha256sum`.
 3. Copy `V2rayNG/chapar.local.properties.example` to `V2rayNG/chapar.local.properties` and fill in the API
    address and the Google client ID (the values are in our published APK; anyone can read them there). A

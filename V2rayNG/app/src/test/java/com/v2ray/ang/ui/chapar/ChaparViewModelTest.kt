@@ -48,7 +48,7 @@ class ChaparViewModelTest {
         override fun checkTunnel(requestId: String) { checks += requestId }
         override fun stopVpn() { stops++ }
         override fun reloadVpn() { reloads++ }
-        override fun restartVpn(onNotRunning: () -> Unit) { restarts += onNotRunning }
+        override fun rebuildVpn(onNotRunning: () -> Unit) { restarts += onNotRunning }
         override fun showError(resId: Int) { errors += resId }
         override fun showSuccess(resId: Int) { successes += resId }
         override fun close() = Unit
@@ -107,6 +107,8 @@ class ChaparViewModelTest {
     private val bypass = MemoryBypass()
     private lateinit var vm: ChaparViewModel
 
+    private val rules = FakeRulesStore()
+
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(dispatcher)
@@ -116,6 +118,7 @@ class ChaparViewModelTest {
             ChaparAccountService(ChaparApi("https://api.example.com", client), MemorySession(), repository, "api.example.com"),
             ChaparDiagnostics(diagnosticsStore) { Instant.EPOCH },
             bypass,
+            rules,
             { listOf(InstalledApp("com.bank", "Bank")) },
             dispatcher,
             now = { 0L },
@@ -508,5 +511,40 @@ class ChaparViewModelTest {
         vm.toggleConnection()
         runCurrent()
         assertEquals(TunnelHealth.UNKNOWN, state.tunnel)
+    }
+
+    @Test
+    fun `the rule is shown before the first Connect and agreeing connects`() = runTest(dispatcher) {
+        rules.agreed = false
+        vm.refresh()
+        advanceUntilIdle()
+
+        vm.toggleConnection()
+        advanceUntilIdle()
+        assertTrue(state.showRules)
+        assertEquals(ConnectionState.Disconnected, state.connection)
+
+        vm.closeRules()
+        advanceUntilIdle()
+        assertEquals(false, state.showRules)
+        assertEquals(false, rules.agreed)
+        assertEquals(ConnectionState.Disconnected, state.connection)
+
+        vm.toggleConnection()
+        runCurrent()
+        vm.acceptRules()
+        vm.acceptRules() // a double tap
+        runCurrent()
+        assertTrue(rules.agreed)
+        assertEquals(false, state.showRules)
+        assertEquals(ConnectionState.Connecting, state.connection)
+    }
+}
+
+private class FakeRulesStore : RulesStore {
+    var agreed = true
+    override fun accepted() = agreed
+    override fun accept() {
+        agreed = true
     }
 }

@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.chapar
 
+import android.webkit.WebView
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -94,6 +95,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.selection.selectable
@@ -113,6 +115,7 @@ fun ChaparScreen(
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var chooseLanguage by rememberSaveable { mutableStateOf(false) }
+    var showLicenses by rememberSaveable { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -153,6 +156,10 @@ fun ChaparScreen(
                 showSettings = false
                 chooseLanguage = true
             },
+            onShowLicenses = {
+                showSettings = false
+                showLicenses = true
+            },
             onAction = { action ->
                 showSettings = false
                 if (action == ChaparAction.DeleteAccount) confirmDelete = true else onAction(action)
@@ -163,6 +170,22 @@ fun ChaparScreen(
     state.report?.let { report -> ReportDialog(report, onAction) }
     state.bypass?.let { bypass -> BypassScreen(bypass, onAction) }
     state.feedback?.let { feedback -> FeedbackDialog(feedback, onAction) }
+
+    if (showLicenses) LicensesScreen(onDismiss = { showLicenses = false })
+
+    if (state.showRules) {
+        AlertDialog(
+            onDismissRequest = { onAction(ChaparAction.CloseRules) },
+            title = { Text(stringResource(R.string.chapar_rules_title)) },
+            text = { Text(stringResource(R.string.chapar_rules_body)) },
+            confirmButton = {
+                TextButton(onClick = { onAction(ChaparAction.AcceptRules) }) { Text(stringResource(R.string.chapar_rules_agree)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { onAction(ChaparAction.CloseRules) }) { Text(stringResource(R.string.chapar_cancel)) }
+            },
+        )
+    }
 
     if (chooseLanguage) {
         LanguageDialog(
@@ -213,6 +236,47 @@ private fun ReportDialog(report: String, onAction: (ChaparAction) -> Unit) {
             TextButton(onClick = { onAction(ChaparAction.CloseReport) }) { Text(stringResource(R.string.chapar_report_close)) }
         },
     )
+}
+
+/** The licence texts of everything in the app: two pages in the assets (core/licenses.py), shown without scripts. */
+@Composable
+private fun LicensesScreen(onDismiss: () -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
+                ) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_close_24dp),
+                            contentDescription = stringResource(R.string.chapar_report_close),
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.chapar_licenses),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                    )
+                }
+                AndroidView(
+                    factory = { context ->
+                        WebView(context).apply {
+                            settings.blockNetworkLoads = true // only the two pages in the app
+                            loadUrl("file:///android_asset/licenses.html")
+                        }
+                    },
+                    onRelease = WebView::destroy,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+            }
+        }
+    }
 }
 
 /**
@@ -560,7 +624,7 @@ private fun accountErrorText(error: AccountError): String = stringResource(
         AccountError.INSECURE -> R.string.chapar_error_insecure
         AccountError.LINK_REFUSED -> R.string.chapar_connect_failed
         AccountError.FEEDBACK_LIMIT -> R.string.chapar_error_feedback_limit
-        AccountError.FAILED -> R.string.chapar_error_failed
+        AccountError.SIGNED_OUT, AccountError.FAILED -> R.string.chapar_error_failed
     }
 )
 
@@ -923,6 +987,7 @@ private fun SettingsSheet(
     accountActionsEnabled: Boolean,
     onDismiss: () -> Unit,
     onChooseLanguage: () -> Unit,
+    onShowLicenses: () -> Unit,
     onAction: (ChaparAction) -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
@@ -969,6 +1034,11 @@ private fun SettingsSheet(
                 headlineContent = { Text(stringResource(R.string.chapar_about_version, versionName)) },
                 supportingContent = { Text(stringResource(R.string.chapar_about_license)) },
                 colors = itemColors,
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.chapar_licenses)) },
+                colors = itemColors,
+                modifier = Modifier.clickable(role = Role.Button) { onShowLicenses() },
             )
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             // Account actions come last, so they are not tapped by mistake. They wait while a connection is being set up

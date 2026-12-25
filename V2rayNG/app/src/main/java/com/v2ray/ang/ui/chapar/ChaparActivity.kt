@@ -93,6 +93,8 @@ class ChaparActivity : BaseComponentActivity() {
         when (action) {
             ChaparAction.ToggleConnection -> viewModel.toggleConnection()
             is ChaparAction.SelectMode -> viewModel.selectMode(action.mode)
+            ChaparAction.AcceptRules -> viewModel.acceptRules()
+            ChaparAction.CloseRules -> viewModel.closeRules()
             ChaparAction.SignIn -> lifecycleScope.launch {
                 viewModel.onGoogleSignInStarted()
                 val token = try {

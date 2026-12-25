@@ -47,6 +47,7 @@ class ChaparViewModel(
     private val account: ChaparAccountService,
     private val diagnostics: ChaparDiagnostics,
     private val bypass: BypassStore,
+    private val rules: RulesStore,
     private val installedApps: () -> List<InstalledApp>,
     /** Storage, network, and package-manager work; a test passes its own dispatcher. */
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -199,8 +200,30 @@ class ChaparViewModel(
                 platform.stopVpn()
             }
 
-            ConnectionState.Disconnected, is ConnectionState.Failed -> connect(afterFailure = state.connection is ConnectionState.Failed)
+            ConnectionState.Disconnected, is ConnectionState.Failed ->
+                // Read at once, from memory: a second tap must already find "Connecting" and cancel it.
+                if (rules.accepted()) {
+                    connect(afterFailure = state.connection is ConnectionState.Failed)
+                } else {
+                    _uiState.update { it.copy(showRules = true) }
+                }
         }
+    }
+
+    /** "I agree" on the rule before the first Connect: remembered on this phone, then connects. */
+    fun acceptRules() {
+        if (!_uiState.value.showRules) return
+        _uiState.update { it.copy(showRules = false) }
+        rules.accept()
+        // The state may have changed while the rule was shown (a start from the quick settings tile).
+        val connection = _uiState.value.connection
+        if (connection == ConnectionState.Disconnected || connection is ConnectionState.Failed) {
+            connect(afterFailure = connection is ConnectionState.Failed)
+        }
+    }
+
+    fun closeRules() {
+        _uiState.update { it.copy(showRules = false) }
     }
 
     /**
@@ -407,6 +430,13 @@ class ChaparViewModel(
                     _uiState.update { it.copy(account = AccountState.SignedOut, accountError = null) }
                     platform.showSuccess(R.string.chapar_account_deleted)
                     reloadProfiles()
+                } else if (error == AccountError.SIGNED_OUT) {
+                    diagnostics.record(ChaparEvent.SESSION_ENDED)
+                    connectJob?.cancel()
+                    stopIfHoldingTunnel()
+                    _uiState.update { it.copy(account = AccountState.SignedOut, accountError = null) }
+                    platform.showError(R.string.chapar_delete_signed_out)
+                    reloadProfiles()
                 } else {
                     platform.showError(R.string.chapar_delete_failed)
                 }
@@ -610,14 +640,14 @@ class ChaparViewModel(
                 before != chosen
             }
             _uiState.update { it.copy(bypass = null) }
-            // The list is applied when the VPN interface is built. A running connection is restarted at once:
-            // an app taken off the list must not keep using the real address until the next Connect.
+            // The list is applied when the VPN interface is built. A running connection gets a new one at once: an
+            // app taken off the list must not keep using the real address until the next Connect.
             if (changed && _uiState.value.connection == ConnectionState.Connected) {
                 diagnostics.record(ChaparEvent.BYPASS_APPLIED)
                 tunnelCheck.cancel()
                 _uiState.update { it.copy(connection = ConnectionState.Connecting) }
                 startWatchdog()
-                platform.restartVpn {
+                platform.rebuildVpn {
                     viewModelScope.launch {
                         watchdog?.cancel()
                         _uiState.update { it.copy(connection = ConnectionState.Disconnected) }
@@ -654,6 +684,7 @@ class ChaparViewModel(
                 service,
                 ChaparDiagnostics(),
                 MmkvBypassStore(),
+                MmkvRulesStore(),
                 { launchableApps(application) },
             ) as T
         }

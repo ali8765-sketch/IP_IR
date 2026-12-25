@@ -67,6 +67,10 @@
     <string name="chapar_delete_confirm">Delete</string>
     <string name="chapar_account_deleted">Your account is deleted</string>
     <string name="chapar_delete_failed">Could not delete your account. Try again.</string>
+    <string name="chapar_delete_signed_out">Your account was not deleted, because you were signed out. Sign in again, then delete it in Settings.</string>
+    <string name="chapar_rules_title">Before you connect</string>
+    <string name="chapar_rules_body">Do not use Chapar for hacking, attacks, spam or anything illegal. Accounts that break this rule are blocked permanently.</string>
+    <string name="chapar_rules_agree">I agree</string>
 
     <string name="chapar_report_problem">Report a problem</string>
     <string name="chapar_report_problem_note">See what happened and copy it to send when you ask for help.</string>
@@ -114,4 +118,5 @@
     <string name="chapar_settings_about">About</string>
     <string name="chapar_about_version">Chapar %1$s</string>
     <string name="chapar_about_license">Free software under the GPL-3.0 license, built on v2rayNG, without any warranty. The source code is public: github.com/ali8765-sketch/IP_IR</string>
+    <string name="chapar_licenses">Open source licences</string>
 </resources>

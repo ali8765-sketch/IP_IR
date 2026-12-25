@@ -66,6 +66,10 @@
     <string name="chapar_delete_confirm">حذف</string>
     <string name="chapar_account_deleted">حساب شما حذف شد</string>
     <string name="chapar_delete_failed">حذف حساب انجام نشد. دوباره امتحان کنید.</string>
+    <string name="chapar_delete_signed_out">حساب شما حذف نشد، چون از حساب خارج شده بودید. دوباره وارد شوید و بعد آن را از تنظیمات حذف کنید.</string>
+    <string name="chapar_rules_title">پیش از اتصال</string>
+    <string name="chapar_rules_body">از چاپار برای هک، حمله، هرزنامه یا هر کار غیرقانونی استفاده نکنید. حسابی که این قانون را بشکند برای همیشه بسته می‌شود.</string>
+    <string name="chapar_rules_agree">موافقم</string>
 
     <string name="chapar_report_problem">گزارش اتصال</string>
     <string name="chapar_report_problem_note">ببینید چه اتفاقی افتاده و برای درخواست کمک آن را کپی کنید.</string>
@@ -109,4 +113,5 @@
     <string name="chapar_settings_about">درباره</string>
     <string name="chapar_about_version">چاپار %1$s</string>
     <string name="chapar_about_license">نرم‌افزار آزاد با مجوز GPL-3.0، ساخته‌شده بر پایهٔ v2rayNG، بدون هیچ ضمانتی. کد منبع عمومی است: github.com/ali8765-sketch/IP_IR</string>
+    <string name="chapar_licenses">مجوزهای متن‌باز</string>
 </resources>

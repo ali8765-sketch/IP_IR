@@ -36,8 +36,8 @@ interface ChaparPlatform {
     /** Switches the running core to the selected profile without closing the VPN interface. */
     fun reloadVpn()
 
-    /** Stops and starts the running VPN, which builds a new VPN interface; [onNotRunning] if there was none. */
-    fun restartVpn(onNotRunning: () -> Unit)
+    /** Gives the running VPN a new interface without a gap; [onNotRunning] if there was none. */
+    fun rebuildVpn(onNotRunning: () -> Unit)
 
     fun showError(resId: Int)
     fun showSuccess(resId: Int)
@@ -76,7 +76,7 @@ class AndroidChaparPlatform(private val app: AngApplication) : ChaparPlatform {
 
     override fun reloadVpn() = LauncherManager.reloadService(app)
 
-    override fun restartVpn(onNotRunning: () -> Unit) = LauncherManager.restartServiceOrStart(app, onNotRunning)
+    override fun rebuildVpn(onNotRunning: () -> Unit) = LauncherManager.rebuildInterfaceOrStart(app, onNotRunning)
 
     override fun showError(resId: Int) = AppLocaleManager.localizedContext(app).toastError(resId)
 

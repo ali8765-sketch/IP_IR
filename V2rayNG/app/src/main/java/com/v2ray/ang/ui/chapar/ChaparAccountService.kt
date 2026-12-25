@@ -119,19 +119,23 @@ class ChaparAccountService(
         clearLocal()
     }
 
-    /** Deletes the account on the server. Returns null on success, else the reason; nothing local changes then. */
+    /**
+     * Deletes the account on the server. Returns null only when the server confirmed it, else the reason. An
+     * ended session proves nothing about the account: the app signs out and says that nothing was deleted.
+     * After any other failure nothing local changes.
+     */
     fun deleteAccount(): AccountError? {
         val token = try {
             session.token()
         } catch (e: SessionUnavailable) {
             return AccountError.FAILED
-        } ?: return null.also { clearLocal() }
+        } ?: return AccountError.SIGNED_OUT.also { clearLocal() }
         return try {
             api.deleteAccount(token)
             clearLocal()
             null
         } catch (e: ChaparApiException) {
-            if (ChaparAccount.isSignedOut(e)) null.also { clearLocal() } else ChaparAccount.errorFor(e.code)
+            if (ChaparAccount.isSignedOut(e)) AccountError.SIGNED_OUT.also { clearLocal() } else ChaparAccount.errorFor(e.code)
         }
     }
 

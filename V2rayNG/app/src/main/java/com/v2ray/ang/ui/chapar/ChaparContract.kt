@@ -56,6 +56,8 @@ data class ChaparUiState(
     val bypass: BypassState? = null,
     /** The "Send a message" dialog while open; null when closed. */
     val feedback: FeedbackState? = null,
+    /** The rule against misuse, shown before the first Connect on this phone (D-073). */
+    val showRules: Boolean = false,
 ) {
     /** Before the first Connect every mode is offered; afterwards, the modes the server sent. */
     val availableModes: Set<ChaparMode>
@@ -84,6 +86,10 @@ sealed interface ChaparAction {
     /** Big button: connect when stopped, disconnect when running. Handled by the activity. */
     data object ToggleConnection : ChaparAction
     data class SelectMode(val mode: ChaparMode) : ChaparAction
+
+    /** The rule before the first Connect: agree, which also connects, or close. */
+    data object AcceptRules : ChaparAction
+    data object CloseRules : ChaparAction
 
     /** "Try again" when the VPN is on but the internet does not answer through it. */
     data object RetryTunnelCheck : ChaparAction

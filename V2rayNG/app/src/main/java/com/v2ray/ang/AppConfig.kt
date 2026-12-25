@@ -201,6 +201,9 @@ object AppConfig {
 
     /** Chapar: restart only the core with the newly selected profile; the VPN interface stays up (no leak window). */
     const val MSG_STATE_RELOAD = 9
+
+    /** Chapar: build the VPN interface again (the list of apps that skip the VPN changed); the core keeps running. */
+    const val MSG_STATE_REBUILD = 10
     const val MSG_MEASURE_DELAY = 6
     const val MSG_MEASURE_DELAY_RESULT = 61
     const val MSG_MEASURE_DELAY_CANCEL = 62

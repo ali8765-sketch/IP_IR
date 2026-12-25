@@ -40,6 +40,9 @@ enum class AccountError {
 
     /** The account already sent the most messages allowed in a day (D-056). */
     FEEDBACK_LIMIT,
+
+    /** The session had ended, so the server did not do what was asked (deleting the account). */
+    SIGNED_OUT,
     FAILED,
 }
 

@@ -313,6 +313,23 @@ object CoreServiceManager {
     }.get()
 
     /**
+     * Chapar: replaces the VPN interface while the core keeps running (ServiceControl.rebuildInterface). In the
+     * same queue as reloads and stops, so it never works on an interface that another step is replacing. Only for
+     * the separate packet tunnel: a core that reads the interface itself must be reloaded with the new one.
+     */
+    private fun rebuildInterface(): Reload = lifecycle.submit<Reload> {
+        val control = serviceControl?.get() ?: return@submit Reload.NOT_RUNNING
+        if (!isRunning() || currentVpnInterface == null) return@submit Reload.NOT_RUNNING
+        val rebuilt = control.rebuildInterface()
+        if (rebuilt == null) {
+            MessageHelper.sendMsg2UI(control.getService(), AppConfig.MSG_STATE_START_FAILURE, "")
+            return@submit Reload.FAILED
+        }
+        currentVpnInterface = rebuilt
+        Reload.DONE
+    }.get()
+
+    /**
      * Chapar: waits until the stops and reloads queued so far have finished, at most [STOP_WAIT_MS] (it runs on
      * the main thread). A stop that takes longer still runs before anything queued after it.
      */
@@ -534,6 +551,29 @@ object CoreServiceManager {
                             serviceControl.stopService()
                             delay(500L)
                             LauncherManager.startService(serviceControl.getService())
+                        } finally {
+                            pendingResult.finish()
+                        }
+                    }
+                }
+
+                AppConfig.MSG_STATE_REBUILD -> {
+                    LogUtil.i(AppConfig.TAG, "StartCore-Manager: Rebuild the VPN interface")
+                    if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
+                    val pendingResult = goAsync()
+                    CoroutineScope(Dispatchers.Default).launch {
+                        try {
+                            if (SettingsManager.isUsingHevTun()) {
+                                when (rebuildInterface()) {
+                                    Reload.DONE -> MessageHelper.sendMsg2UI(serviceControl.getService(), AppConfig.MSG_STATE_START_SUCCESS, "")
+                                    Reload.NOT_RUNNING -> MessageHelper.sendMsg2UI(serviceControl.getService(), AppConfig.MSG_STATE_NOT_RUNNING, "")
+                                    Reload.FAILED -> Unit // reported; the traffic stays blocked
+                                }
+                            } else {
+                                serviceControl.stopService()
+                                delay(500L)
+                                LauncherManager.startService(serviceControl.getService())
+                            }
                         } finally {
                             pendingResult.finish()
                         }
