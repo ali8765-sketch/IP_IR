@@ -1,35 +1,10 @@
 # Chapar for Android
 
-**Download:** [latest version](https://github.com/ali8765-sketch/IP_IR/releases/latest)
+**Download:** [chapar.deepimpact.tech](https://chapar.deepimpact.tech/download), or the
+[latest release](https://github.com/ali8765-sketch/IP_IR/releases/latest) here on GitHub.
 
-<div dir="rtl">
-
-## چاپار به زبان ساده
-
-چاپار یک اپ اندروید رایگان برای **ایرانیانی است که خارج از ایران زندگی می‌کنند**.
-
-**چاپار صرفاً یک VPN معمولی نیست.** VPNهای معمولی آی‌پی خارجی می‌دهند تا از فیلترینگ رد شوید. چاپار برعکس کار می‌کند: به ایرانیانِ خارج از کشور **آی‌پی ایران** می‌دهد تا بتوانند از خدمات داخل ایران استفاده کنند.
-
-خیلی از سایت‌ها و خدمات ایرانی، مثل بانک‌ها، سامانه‌های دولتی، فروشگاه‌ها و درگاه‌های پرداخت، کسی را که از خارج وصل می‌شود راه نمی‌دهند. با روشن کردن چاپار، سایت‌های ایرانی شما را با **آی‌پی ایران** می‌بینند، انگار داخل ایران هستید.
-
-- ثبت‌نام رایگان است و فقط با حساب Gmail انجام می‌شود.
-- فعلاً محدودیت حجم و سرعت نداریم و اپ مصرف شما را نشان می‌دهد.
-- در حالت ایران همهٔ سایت‌ها از سرور ما در ایران باز می‌شوند. سایت‌هایی که در ایران فیلتر هستند، مثل یوتیوب، اینستاگرام و تلگرام، در این حالت باز نمی‌شوند.
-- اپ بعد از وصل شدن بررسی می‌کند که اینترنت واقعاً از داخل VPN کار می‌کند و اگر نکند به شما می‌گوید.
-- حالت Tor برای حریم خصوصی بیشتر اختیاری است.
-- ممکن است چند سایت یا درگاه پرداخت ایرانی آی‌پی سرور ما را قبول نکنند.
-- چاپار برای استفاده از داخل ایران ساخته نشده است.
-
-### نسخهٔ آزمایشی
-
-چاپار در **مرحلهٔ اول راه‌اندازی** است:
-
-- ظرفیت فعلاً محدود است. وقتی تکمیل شود، ثبت‌نام موقتاً بسته می‌شود. در مرحله‌های بعد ظرفیت بیشتر می‌شود.
-- برای **دانلود سنگین و مداوم** (فیلم، تورنت، فایل‌های بزرگ) ساخته نشده است. کاربرد اصلی‌اش استفاده از سایت‌ها و خدمات ایرانی است. ما سرعت و حجم را محدود نمی‌کنیم، اما در حالت ایران سرعت واقعی به اینترنت بین‌المللی ایران بستگی دارد.
-
-**دانلود:** [آخرین نسخه](https://github.com/ali8765-sketch/IP_IR/releases/latest)
-
-</div>
+There is also an app for Windows and Ubuntu: [chapar-desktop](https://github.com/ali8765-sketch/chapar-desktop).
+One phone and one computer can be connected at the same time with the same account.
 
 ## In short
 
@@ -38,6 +13,10 @@ you a foreign IP address to get around filtering; Chapar does the opposite. Its 
 that refuse visitors from abroad (banks, government services, shops, payment gateways) see an **Iranian IP
 address**, as if you were in Iran. It is not meant for
 use inside Iran, and a few Iranian sites or payment gateways may still refuse our server's address.
+
+**Rules:** do not use Chapar for hacking, attacks, spam or anything illegal. Accounts that break this rule are
+blocked permanently. See the [terms](https://chapar.deepimpact.tech/terms) and the
+[privacy policy](https://chapar.deepimpact.tech/privacy).
 
 ### Early test phase
 
@@ -120,7 +99,7 @@ for contacts, location, camera, microphone, storage, or phone permissions, and i
 
 ### What you cannot check here
 
-What our servers do is described in the privacy policy that the app links to (no activity, DNS, or connection
+What our servers do is described in the [privacy policy](https://chapar.deepimpact.tech/privacy) (no activity, DNS, or connection
 logs; no IP addresses; no email addresses or real names stored). The server code is not public, so for that
 part you rely on that policy.
 
