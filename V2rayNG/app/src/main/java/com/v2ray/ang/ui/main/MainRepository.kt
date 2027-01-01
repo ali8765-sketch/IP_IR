@@ -9,9 +9,11 @@ import com.v2ray.ang.AngApplication
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.ConnectionTestResult
+import com.v2ray.ang.dto.ExitCountry
 import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.SubscriptionUpdateResult
 import com.v2ray.ang.dto.TestServiceMessage
+import com.v2ray.ang.dto.TrafficTotals
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServerAffiliationInfo
 import com.v2ray.ang.dto.entities.SubscriptionCache
@@ -61,6 +63,12 @@ class MainRepository(
                     .serializable<ConnectionTestResult>("content")
                     ?.let { MainServiceEvent.MeasureDelayResult(it, requestId) }
                 AppConfig.MSG_MEASURE_DELAY_CANCEL -> MainServiceEvent.MeasureDelayCancelled(requestId)
+
+                // Chapar: the card on the home screen (D-080).
+                AppConfig.MSG_EXIT_COUNTRY -> safeIntent.serializable<ExitCountry>("content")
+                    ?.let { MainServiceEvent.ExitCountryResult(it) }
+                AppConfig.MSG_TRAFFIC_RESULT -> safeIntent.serializable<TrafficTotals>("content")
+                    ?.let { MainServiceEvent.Traffic(it) }
 
                 AppConfig.MSG_MEASURE_CONFIG_SUCCESS -> safeIntent
                     .serializable<RealPingResult>("content")

@@ -1,5 +1,24 @@
 # v2rayNG agent guide
 
+## Chapar fork
+
+This repository is Chapar, a fork of v2rayNG 2.3.11 (tag `v2rayNG-2.3.11`; `git diff v2rayNG-2.3.11` shows
+every change). The rest of this file is upstream's guide; where Chapar differs, this section wins.
+
+- Chapar's own code is `ui/chapar/`, `handler/ChaparRouting.kt`, `handler/SocksSession.kt`, and
+  `strings_chapar.xml`, with tests under `src/test/.../ui/chapar/` and `ChaparRoutingTest`. Every other
+  change to upstream files carries a `Chapar:` comment. Keep changes to upstream files small; delete an
+  upstream file only when it is unreachable and Chapar already had to change it.
+- The launcher screen is `ChaparActivity` (actions `ChaparAction`, state `ChaparViewModel`). The daemon
+  process is `:daemon`. There is one distribution, `playstore`; there is no F-Droid build.
+- Upstream's `.github/workflows` are not in this repository. Build the core AAR and the tunnel as the
+  README's "Build it yourself" says; the core AAR also carries the geo files.
+- Never commit server addresses, domains, keys, the Google client ID, or `chapar.local.properties`. The app
+  talks only to Google sign-in, Chapar's API and website (`/version.json`, D-086), and Chapar's VPN server, and through the VPN to Google's empty
+  test page and Cloudflare's trace page (D-068, D-080). No analytics, no destination logs.
+- The interface is in English and Persian, with the same keys in `values/strings_chapar.xml` and
+  `values-fa/strings_chapar.xml` (D-057). Decision codes in comments are explained in `DECISIONS.md`.
+
 ## Scope and precedence
 
 This file applies to the entire repository. Read the applicable scoped guide before editing any

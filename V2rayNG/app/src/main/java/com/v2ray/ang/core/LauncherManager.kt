@@ -56,6 +56,14 @@ object LauncherManager {
         MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_STOP, "")
     }
 
+    /**
+     * Chapar: switches a running service to the selected profile without closing the VPN interface, so apps
+     * never fall back to the real network during a mode change. Does nothing when the service is stopped.
+     */
+    fun reloadService(context: Context) {
+        MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_RELOAD, "")
+    }
+
     /** Restarts the active daemon without starting a stopped service. */
     fun restartService(context: Context) {
         MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_RESTART, "")
@@ -64,6 +72,13 @@ object LauncherManager {
     /** Restarts the active daemon, or delegates to the caller's permission-aware start flow. */
     fun restartServiceOrStart(context: Context, startIfStopped: () -> Unit) {
         MessageHelper.sendMsg2ServiceForResult(context, AppConfig.MSG_STATE_RESTART, "") { handled ->
+            if (!handled) startIfStopped()
+        }
+    }
+
+    /** Chapar: applies a changed list of apps that skip the VPN to the running service, or [startIfStopped]. */
+    fun rebuildInterfaceOrStart(context: Context, startIfStopped: () -> Unit) {
+        MessageHelper.sendMsg2ServiceForResult(context, AppConfig.MSG_STATE_REBUILD, "") { handled ->
             if (!handled) startIfStopped()
         }
     }
@@ -93,7 +108,8 @@ object LauncherManager {
             error(context.getString(R.string.toast_config_file_invalid))
         }
 
-        SettingsManager.refreshRuntimeSocksPort()
+        // Chapar: no SOCKS session here. This runs in the UI process, but the session is per process and each
+        // service makes its own in the daemon when it starts (CoreVpnService.onStartCommand).
 
         if (config.insecure == true && config.pinnedCA256.isNullOrEmpty()) {
             context.toastError(R.string.toast_allow_insecure_deprecated)

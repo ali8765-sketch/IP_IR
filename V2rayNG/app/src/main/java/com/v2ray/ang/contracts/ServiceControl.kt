@@ -2,6 +2,7 @@ package com.v2ray.ang.contracts
 
 import android.app.Service
 import android.net.Network
+import android.os.ParcelFileDescriptor
 
 interface ServiceControl {
     /**
@@ -35,4 +36,12 @@ interface ServiceControl {
      * @return True if the networks were accepted.
      */
     fun setUnderlyingNetworks(networks: Array<Network>?): Boolean = false
+
+    /**
+     * Chapar: replaces the running VPN interface by one with the current settings, without a moment on the
+     * ordinary network. Blocks; never call it on the main thread.
+     *
+     * @return The new interface, or null if there is none to replace or it could not be replaced.
+     */
+    fun rebuildInterface(): ParcelFileDescriptor? = null
 }

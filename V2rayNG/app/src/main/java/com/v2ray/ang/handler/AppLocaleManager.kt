@@ -21,6 +21,7 @@ object AppLocaleManager {
      * Migrates the existing MMKV language preference and restores it before the first activity.
      */
     fun initialize(context: Context) {
+        applyEnglishDefault(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Api33.prepareMigration(context)
         } else {
@@ -64,6 +65,22 @@ object AppLocaleManager {
         val configuration = Configuration(context.resources.configuration)
         ConfigurationCompat.setLocales(configuration, language.toLocaleList())
         return context.createConfigurationContext(configuration)
+    }
+
+    /**
+     * Chapar: the app starts in English, whatever the phone's language is (D-080). Done once, and only when no
+     * language was chosen, so Persian or "Phone language" picked in the settings later stays.
+     */
+    private fun applyEnglishDefault(context: Context) {
+        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_ENGLISH_DEFAULT_APPLIED, false)) return
+        if (LocaleManagerCompat.getApplicationLocales(context).isEmpty && storedLanguage() == Language.AUTO) {
+            persistLegacyPreference(Language.ENGLISH)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.getSystemService(LocaleManager::class.java).applicationLocales =
+                    android.os.LocaleList(requireNotNull(Language.ENGLISH.locale))
+            }
+        }
+        MmkvManager.encodeSettings(AppConfig.PREF_ENGLISH_DEFAULT_APPLIED, true)
     }
 
     private fun initializeCompat(context: Context) {

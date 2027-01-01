@@ -21,6 +21,7 @@ import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.root.RootLanSharing
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
@@ -29,8 +30,19 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 @SuppressLint("VpnServicePolicy")
 class CoreVpnService : VpnService(), ServiceControl {
+    // Chapar: rebuildInterface runs on the core's lifecycle thread, everything else on the main thread.
+    @Volatile
     private lateinit var mInterface: ParcelFileDescriptor
+
+    @Volatile
     private var isRunning = false
+
+    /** Chapar: the last value given to Android, for a rebuilt interface. */
+    @Volatile
+    private var underlyingNetworks: Array<Network>? = null
+
+    /** Chapar: guards the tunnel and the interface while one is replaced, so that a stop cannot leave a new tunnel behind. */
+    private val interfaceLock = Any()
     private var tun2SocksService: Tun2SocksControl? = null
     private val isStartingLock = AtomicBoolean(false)
 
@@ -78,8 +90,10 @@ class CoreVpnService : VpnService(), ServiceControl {
         NotificationManager.ensureForeground()
         // Always-on VPN restarts from OS deliver intent.action == SERVICE_INTERFACE or null intent.
         // Reset any stuck start lock left by a killed process to allow setupVpnService() to run.
+        // Chapar: only when no core runs. A lock held by a running core belongs to a working VPN, and
+        // setting it up again over the live one would tear that VPN down.
         val isSystemVpnStart = intent == null || intent.action == SERVICE_INTERFACE
-        if (isSystemVpnStart) {
+        if (isSystemVpnStart && !CoreServiceManager.isRunning()) {
             unlockStart()
         }
         if (!tryLockStart()) {
@@ -87,6 +101,9 @@ class CoreVpnService : VpnService(), ServiceControl {
             return START_NOT_STICKY
         }
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service command received, systemVpnStart=$isSystemVpnStart")
+        // Chapar: a new local SOCKS port and credentials for this start, before the core and the tunnel
+        // read them (both in startService).
+        SettingsManager.refreshRuntimeSocksPort()
         if (!setupVpnService()) {
             unlockStart()
             // Stop service if setup fails to avoid infinite restart loops (START_STICKY)
@@ -112,6 +129,16 @@ class CoreVpnService : VpnService(), ServiceControl {
             return
         }
 
+        // Chapar: the tunnel starts after the core has bound the local SOCKS port. The port was found free by
+        // binding and closing it (SocksSession); pointing the tunnel at it earlier left a moment in which another
+        // app could take the port and receive the tunnel's traffic and credentials. Now that app would make the
+        // core fail to start instead.
+        if (!runTun2socks()) {
+            MessageHelper.sendMsg2UI(this, AppConfig.MSG_STATE_START_FAILURE, "")
+            stopAllService()
+            return
+        }
+
         // Start LAN sharing if enabled in settings
         RootLanSharing.startClientSharing(this)
     }
@@ -125,6 +152,7 @@ class CoreVpnService : VpnService(), ServiceControl {
     }
 
     override fun setUnderlyingNetworks(networks: Array<Network>?): Boolean {
+        underlyingNetworks = networks
         return super<VpnService>.setUnderlyingNetworks(networks)
     }
 
@@ -149,7 +177,6 @@ class CoreVpnService : VpnService(), ServiceControl {
             return false
         }
 
-        runTun2socks()
         return true
     }
 
@@ -166,21 +193,12 @@ class CoreVpnService : VpnService(), ServiceControl {
         // Configure app-specific settings (session name and per-app proxy)
         configurePerAppProxy(builder)
 
-        // Close the old interface since the parameters have been changed
-        try {
-            if (::mInterface.isInitialized) {
-                mInterface.close()
-            }
-        } catch (e: Exception) {
-            LogUtil.w(AppConfig.TAG, "Failed to close old interface", e)
-        }
-
         // Configure platform-specific features
         configurePlatformFeatures(builder)
 
         // Create a new interface using the builder and save the parameters
         try {
-            mInterface = builder.establish()!!
+            replaceInterface(builder)
             isRunning = true
             return true
         } catch (e: Exception) {
@@ -188,6 +206,44 @@ class CoreVpnService : VpnService(), ServiceControl {
             stopAllService()
         }
         return false
+    }
+
+    /**
+     * Chapar: establishes the new interface first and closes the old one afterwards. Android then moves the apps
+     * from one to the other (VpnService.Builder.establish); the other way round they would use the ordinary
+     * network in between.
+     */
+    private fun replaceInterface(builder: Builder, beforeClosingOld: () -> Unit = {}) {
+        val new = builder.establish() ?: error("VPN permission is gone")
+        val old = if (::mInterface.isInitialized) mInterface else null
+        beforeClosingOld()
+        mInterface = new
+        try {
+            old?.close()
+        } catch (e: Exception) {
+            LogUtil.w(AppConfig.TAG, "Failed to close old interface", e)
+        }
+    }
+
+    /**
+     * Chapar: applies a changed list of apps that skip the VPN. The new interface is made while the old one still
+     * works, so a failure here changes nothing. Then the tunnel moves over; for that moment the new interface takes
+     * the apps' traffic, which waits: blocked, not exposed.
+     */
+    override fun rebuildInterface(): ParcelFileDescriptor? = synchronized(interfaceLock) {
+        if (!isRunning || !::mInterface.isInitialized) return null
+        try {
+            val builder = Builder()
+            configureNetworkSettings(builder)
+            configurePerAppProxy(builder)
+            configurePlatformFeatures(builder)
+            builder.setUnderlyingNetworks(underlyingNetworks) // a new interface does not inherit it
+            replaceInterface(builder) { tun2SocksService?.stopTun2Socks() } // waits until nothing reads the old one
+            if (runTun2socks()) mInterface else null
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to rebuild the VPN interface", e)
+            null
+        }
     }
 
     /**
@@ -301,8 +357,9 @@ class CoreVpnService : VpnService(), ServiceControl {
     /**
      * Runs the tun2socks process.
      * Starts the tun2socks process with the appropriate parameters.
+     * @return false if the tunnel is used but did not start.
      */
-    private fun runTun2socks() {
+    private fun runTun2socks(): Boolean {
         if (SettingsManager.isUsingHevTun()) {
             tun2SocksService = TProxyService(
                 context = applicationContext,
@@ -314,7 +371,7 @@ class CoreVpnService : VpnService(), ServiceControl {
             tun2SocksService = null
         }
 
-        tun2SocksService?.startTun2Socks()
+        return tun2SocksService?.startTun2Socks() ?: true
     }
 
     private fun stopAllService(isForced: Boolean = true) {
@@ -323,10 +380,12 @@ class CoreVpnService : VpnService(), ServiceControl {
 //        val info = loadVpnNetworkInfo(configName, emptyInfo)!! + (lastNetworkInfo ?: emptyInfo)
 //        saveVpnNetworkInfo(configName, info)
         unlockStart()
-        isRunning = false
+        synchronized(interfaceLock) {
+            isRunning = false
 
-        tun2SocksService?.stopTun2Socks()
-        tun2SocksService = null
+            tun2SocksService?.stopTun2Socks()
+            tun2SocksService = null
+        }
 
         RootLanSharing.stopClientSharing(this)
 

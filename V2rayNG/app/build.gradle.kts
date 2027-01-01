@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,16 +7,28 @@ plugins {
     id("com.jaredsburrows.license")
 }
 
+// Chapar: the API address and the Google Web client ID come from a git-ignored file, because the
+// repository is public and must not name the server (Chapar AGENTS rule 1). Copy
+// chapar.local.properties.example to chapar.local.properties next to settings.gradle.kts.
+val chaparProps = Properties().apply {
+    rootProject.file("chapar.local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
 android {
     namespace = "com.v2ray.ang"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.v2ray.ang"
+        // Chapar fork of v2rayNG 2.3.11. The Kotlin namespace stays com.v2ray.ang so upstream merges stay small.
+        applicationId = "org.chapar.vpn"
         minSdk = 24
         targetSdk = 37
-        versionCode = 751
-        versionName = "2.3.11"
+        versionCode = 9
+        versionName = "0.1.8"
+        // Utils.isXray() read this from the upstream package name, which this fork changes.
+        buildConfigField("boolean", "IS_XRAY", "true")
+        buildConfigField("String", "CHAPAR_API_URL", "\"${chaparProps.getProperty("CHAPAR_API_URL", "")}\"")
+        buildConfigField("String", "CHAPAR_WEB_CLIENT_ID", "\"${chaparProps.getProperty("CHAPAR_WEB_CLIENT_ID", "")}\"")
 
         val abiFilterList = (properties["ABI_FILTERS"] as? String)?.split(';')
         splits {
@@ -48,13 +62,10 @@ android {
         }
     }
 
+    // Chapar: one distribution. Upstream's "fdroid" flavor is gone: sign-in needs Google Play services, so a
+    // Chapar build without them cannot work. The flavor stays so task names match upstream's Play Store tasks.
     flavorDimensions.add("distribution")
     productFlavors {
-        create("fdroid") {
-            dimension = "distribution"
-            applicationIdSuffix = ".fdroid"
-            buildConfigField("String", "DISTRIBUTION", "\"F-Droid\"")
-        }
         create("playstore") {
             dimension = "distribution"
             buildConfigField("String", "DISTRIBUTION", "\"Play Store\"")
@@ -81,46 +92,25 @@ android {
 
     applicationVariants.all {
         val variant = this
-        val isFdroid = variant.productFlavors.any { it.name == "fdroid" }
-        if (isFdroid) {
-            val versionCodes =
-                mapOf(
-                    "armeabi-v7a" to 2, "arm64-v8a" to 1, "x86" to 4, "x86_64" to 3, "universal" to 0
-                )
+        val versionCodes =
+            mapOf("armeabi-v7a" to 4, "arm64-v8a" to 4, "x86" to 4, "x86_64" to 4, "universal" to 4)
 
-            variant.outputs
-                .map { it as com.android.build.gradle.internal.api.ApkVariantOutputImpl }
-                .forEach { output ->
-                    val abi = output.getFilter("ABI") ?: "universal"
-                    output.outputFileName = "v2rayNG_${variant.versionName}-fdroid_${abi}.apk"
-                    if (versionCodes.containsKey(abi)) {
-                        output.versionCodeOverride =
-                            (100 * variant.versionCode + versionCodes[abi]!!).plus(5000000)
-                    } else {
-                        return@forEach
-                    }
+        variant.outputs
+            .map { it as com.android.build.gradle.internal.api.ApkVariantOutputImpl }
+            .forEach { output ->
+                val abi = if (output.getFilter("ABI") != null)
+                    output.getFilter("ABI")
+                else
+                    "universal"
+
+                output.outputFileName = "Chapar_${variant.versionName}_${abi}.apk"
+                if (versionCodes.containsKey(abi)) {
+                    output.versionCodeOverride =
+                        (1000000 * versionCodes[abi]!!).plus(variant.versionCode)
+                } else {
+                    return@forEach
                 }
-        } else {
-            val versionCodes =
-                mapOf("armeabi-v7a" to 4, "arm64-v8a" to 4, "x86" to 4, "x86_64" to 4, "universal" to 4)
-
-            variant.outputs
-                .map { it as com.android.build.gradle.internal.api.ApkVariantOutputImpl }
-                .forEach { output ->
-                    val abi = if (output.getFilter("ABI") != null)
-                        output.getFilter("ABI")
-                    else
-                        "universal"
-
-                    output.outputFileName = "v2rayNG_${variant.versionName}_${abi}.apk"
-                    if (versionCodes.containsKey(abi)) {
-                        output.versionCodeOverride =
-                            (1000000 * versionCodes[abi]!!).plus(variant.versionCode)
-                    } else {
-                        return@forEach
-                    }
-                }
-        }
+            }
     }
 
     buildFeatures {
@@ -130,18 +120,9 @@ android {
 
     androidResources {
         generateLocaleConfig = true
-        localeFilters += listOf(
-            "en",
-            "zh-rCN",
-            "zh-rTW",
-            "vi",
-            "ru",
-            "fa",
-            "ar",
-            "az",
-            "bn",
-            "bqi-rIR"
-        )
+        // Chapar: English and Persian (D-057). Upstream's other translations would mix more languages and the
+        // v2rayNG name into Chapar's toasts and notification; the Persian file is checked for that.
+        localeFilters += listOf("en", "fa")
     }
 
     packaging {
@@ -162,6 +143,18 @@ android {
     }
 
 }
+
+// Chapar: a release without the API address or the client ID builds fine but can never sign in or connect.
+// Debug builds and unit tests still run without the file.
+val chaparApiUrl: String = chaparProps.getProperty("CHAPAR_API_URL", "")
+val chaparClientId: String = chaparProps.getProperty("CHAPAR_WEB_CLIENT_ID", "")
+val checkChaparProperties by tasks.registering {
+    doLast {
+        check(chaparApiUrl.startsWith("https://")) { "CHAPAR_API_URL in chapar.local.properties must be an https:// address" }
+        check(chaparClientId.isNotBlank()) { "CHAPAR_WEB_CLIENT_ID in chapar.local.properties is missing" }
+    }
+}
+tasks.matching { it.name == "prePlaystoreReleaseBuild" }.configureEach { dependsOn(checkChaparProperties) }
 
 dependencies {
     // Core Libraries
@@ -212,6 +205,11 @@ dependencies {
     // Reorderable list
     implementation(libs.reorderable)
 
+    // Chapar: Google sign-in (Credential Manager)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
+
     // Testing Libraries
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
@@ -220,5 +218,6 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     testImplementation(libs.mockito.core)
     testImplementation(libs.mockito.kotlin)
+    testImplementation(libs.kotlinx.coroutines.test)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 }

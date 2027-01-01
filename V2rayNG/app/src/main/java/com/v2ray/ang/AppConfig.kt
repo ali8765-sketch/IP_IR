@@ -35,6 +35,9 @@ object AppConfig {
     const val PREF_VPN_MTU = "pref_vpn_mtu"
     const val PREF_ROUTING_DOMAIN_STRATEGY = "pref_routing_domain_strategy"
     const val PREF_ROUTING_RULESET = "pref_routing_ruleset"
+
+    /** Chapar: the routing preset version this install was migrated to (see ChaparRouting). */
+    const val PREF_CHAPAR_ROUTING_VERSION = "chapar_routing_version"
     const val PREF_MUX_ENABLED = "pref_mux_enabled"
     const val PREF_MUX_CONCURRENCY = "pref_mux_concurrency"
     const val PREF_MUX_XUDP_CONCURRENCY = "pref_mux_xudp_concurrency"
@@ -57,13 +60,18 @@ object AppConfig {
     const val PREF_GROUP_ALL_DISPLAY = "pref_group_all_display"
     const val PREF_LANGUAGE = "pref_language"
     const val PREF_APP_LOCALE_MIGRATED = "pref_app_locale_migrated"
+    const val PREF_ENGLISH_DEFAULT_APPLIED = "pref_chapar_english_default_applied" // Chapar (D-080)
     const val PREF_UI_MODE_NIGHT = "pref_ui_mode_night"
     const val PREF_DYNAMIC_COLOR = "pref_dynamic_color"
     const val PREF_IPV6_ENABLED = "pref_ipv6_enabled"
     const val PREF_PREFER_IPV6 = "pref_prefer_ipv6"
+    // Chapar ignores this key: the core's inbound listens on loopback only (no sharing with other devices).
+    // Only upstream's unreachable settings screen and a toast in LauncherManager still read it.
     const val PREF_PROXY_SHARING = "pref_proxy_sharing_enabled"
     const val PREF_ENABLE_LOCAL_PROXY = "pref_enable_local_proxy"
     const val PREF_SOCKS_PORT = "pref_socks_port"
+    // Chapar ignores these three keys: every start gets a random port and random credentials (SocksSession).
+    // Do not wire them back in when merging upstream.
     const val PREF_DYNAMIC_SOCKS_PORT = "pref_dynamic_socks_port"
     const val PREF_SOCKS_USERNAME = "pref_socks_username"
     const val PREF_SOCKS_PASSWORD = "pref_socks_password"
@@ -73,6 +81,8 @@ object AppConfig {
     const val PREF_DNS_HOSTS = "pref_dns_hosts"
     const val PREF_DELAY_TEST_URL = "pref_delay_test_url"
     const val PREF_IP_API_URL = "pref_ip_api_url"
+    // Chapar ignores this key: the core's log level is fixed (LogUtil.FIXED_LEVEL), so no setting can turn on
+    // connection logs.
     const val PREF_LOGLEVEL = "pref_core_loglevel"
     const val PREF_OUTBOUND_DOMAIN_RESOLVE_METHOD = "pref_outbound_domain_resolve_method"
     const val PREF_MODE = "pref_mode"
@@ -147,7 +157,9 @@ object AppConfig {
 
     /** DNS server addresses. */
     const val DNS_PROXY = "https://cloudflare-dns.com/dns-query"
-    const val DNS_DIRECT = "223.5.5.5"
+    // Chapar: was AliDNS (223.5.5.5), a domestic resolver reached from the real address. Chapar has no
+    // direct domain rules, so this server is not queried; if one is ever added, it is not a China resolver.
+    const val DNS_DIRECT = "1.1.1.1"
     const val DNS_VPN = "1.1.1.1"
     const val GEOSITE_PRIVATE = "geosite:private"
     const val GEOSITE_CN = "geosite:cn"
@@ -187,9 +199,22 @@ object AppConfig {
     const val MSG_STATE_STOP = 4
     const val MSG_STATE_STOP_SUCCESS = 41
     const val MSG_STATE_RESTART = 5
+
+    /** Chapar: restart only the core with the newly selected profile; the VPN interface stays up (no leak window). */
+    const val MSG_STATE_RELOAD = 9
+
+    /** Chapar: build the VPN interface again (the list of apps that skip the VPN changed); the core keeps running. */
+    const val MSG_STATE_REBUILD = 10
+
+    /** Chapar: the screen asks for the bytes moved since the VPN started; the daemon answers with TrafficTotals. */
+    const val MSG_TRAFFIC = 13
+    const val MSG_TRAFFIC_RESULT = 14
     const val MSG_MEASURE_DELAY = 6
     const val MSG_MEASURE_DELAY_RESULT = 61
     const val MSG_MEASURE_DELAY_CANCEL = 62
+
+    /** Chapar: after a passed check, the country websites see (ExitCountry). */
+    const val MSG_EXIT_COUNTRY = 63
     const val MSG_MEASURE_CONFIG_START = 7
     const val MSG_MEASURE_CONFIG_CANCEL = 71
     const val MSG_MEASURE_CONFIG_SUCCESS = 72

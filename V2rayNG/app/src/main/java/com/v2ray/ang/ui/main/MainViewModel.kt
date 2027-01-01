@@ -171,6 +171,9 @@ class MainViewModel(
                 }
             }
 
+            // Chapar: only its own screen shows these.
+            is MainServiceEvent.ExitCountryResult, is MainServiceEvent.Traffic -> Unit
+
             is MainServiceEvent.MeasureDelayCancelled -> {
                 if (testRequests.completeCurrent(event.requestId)) resetTestStatus()
             }

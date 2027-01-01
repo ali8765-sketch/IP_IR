@@ -16,14 +16,15 @@ import com.v2ray.ang.contracts.IDialerService
 import com.v2ray.ang.contracts.ServiceControl
 import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.OutboundTrafficStat
+import com.v2ray.ang.dto.TrafficTotals
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.BrowserDialerMode
 import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.isNotNullEmpty
+import com.v2ray.ang.handler.ChaparExit
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.handler.SettingsManager
-import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.service.DialerNativeService
 import com.v2ray.ang.service.DialerWebviewService
@@ -43,6 +44,10 @@ import libv2ray.CoreController
 import libv2ray.ProcessFinder
 import java.lang.ref.SoftReference
 import java.net.InetSocketAddress
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicLong
 
 object CoreServiceManager {
 
@@ -56,6 +61,23 @@ object CoreServiceManager {
 
     @Volatile
     private var isReloading = false
+
+    /** Chapar: bytes through the VPN since it started; the core's own counters go back to zero with every query. */
+    private val sentBytes = AtomicLong()
+    private val receivedBytes = AtomicLong()
+
+    /** Chapar: a start is between registering the message receiver and the core's first launch returning. */
+    @Volatile
+    private var isStarting = false
+
+    /**
+     * Chapar: stopping and reloading the core run one at a time, in order, on this thread. A second reload
+     * used to be dropped while one ran (the screen showed one mode while the core ran the other), and a stop
+     * racing a handover reload left a core running without a service, so the next start failed silently.
+     */
+    private val lifecycle = Executors.newSingleThreadExecutor { Thread(it, "core-lifecycle").apply { isDaemon = true } }
+
+    private enum class Reload { DONE, NOT_RUNNING, FAILED }
 
     /** Tun descriptor the core was started with, null in the proxy only and root run modes. */
     private var currentVpnInterface: ParcelFileDescriptor? = null
@@ -89,14 +111,18 @@ object CoreServiceManager {
      * Starts the V2Ray core service.
      */
     fun startCoreLoop(vpnInterface: ParcelFileDescriptor?): Boolean {
-        if (isRunning()) {
-            LogUtil.w(AppConfig.TAG, "StartCore-Manager: Core already running")
-            return false
-        }
-
         val service = getService()
         if (service == null) {
             LogUtil.e(AppConfig.TAG, "StartCore-Manager: Service is null")
+            return false
+        }
+
+        // Chapar: a stop that is still finishing (stopCoreLoop waits only so long) must end before this start.
+        awaitLifecycle("start")
+        if (isRunning()) {
+            LogUtil.w(AppConfig.TAG, "StartCore-Manager: Core already running")
+            // Chapar: tell the screen; it used to fall back to "not connected" with no message.
+            MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, "Core already running")
             return false
         }
 
@@ -118,10 +144,17 @@ object CoreServiceManager {
         mFilter.addAction(Intent.ACTION_SCREEN_ON)
         mFilter.addAction(Intent.ACTION_SCREEN_OFF)
         mFilter.addAction(Intent.ACTION_USER_PRESENT)
-        ContextCompat.registerReceiver(service, mMsgReceive, mFilter, Utils.receiverFlags())
+        isStarting = true
+        sentBytes.set(0)
+        receivedBytes.set(0)
+        try {
+            ContextCompat.registerReceiver(service, mMsgReceive, mFilter, Utils.receiverFlags())
 
-        currentVpnInterface = vpnInterface
-        launchCore(service, vpnInterface)
+            currentVpnInterface = vpnInterface
+            launchCore(service, vpnInterface)
+        } finally {
+            isStarting = false
+        }
         startNetworkMonitor(service)
     }
 
@@ -132,7 +165,7 @@ object CoreServiceManager {
 
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for ${config.remarks}")
         val result = CoreConfigManager.getV2rayConfig(service, guid)
-        LogUtil.d(AppConfig.TAG, result.content)
+        // Chapar: never log result.content; it holds the connection key.
         if (!result.status) {
             error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
         }
@@ -197,15 +230,21 @@ object CoreServiceManager {
         networkMonitor = null
         currentVpnInterface = null
 
-        if (isRunning()) {
-            CoroutineScope(Dispatchers.IO).launch {
+        // Chapar: the stop runs after any reload already queued, so a reload can never start a core after
+        // it. "Stopped" is reported only once the core has stopped, or after STOP_WAIT_MS on this (main)
+        // thread; a start waits for the rest. Before, it was reported at once and a quick Connect found the
+        // old core still running.
+        lifecycle.execute {
+            if (isRunning()) {
                 try {
                     coreController.stopLoop()
                 } catch (e: Exception) {
+                    // The core keeps running; the next start reports "already running" instead of failing silently.
                     LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to stop V2Ray loop", e)
                 }
             }
         }
+        awaitLifecycle("stop")
 
         // Close existing browser dialer
         CoreNativeManager.reconcileBrowserDialer("")
@@ -239,7 +278,10 @@ object CoreServiceManager {
         networkMonitor = NetworkMonitor(
             connectivity = connectivity,
             onUnderlyingNetworksChanged = { networks -> serviceControl?.get()?.setUnderlyingNetworks(networks) },
-            onHandover = { reloadCore() },
+            // Chapar: a finished handover is reported like any start, so the screen checks the tunnel again.
+            onHandover = {
+                if (reloadCore() == Reload.DONE) MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "")
+            },
         ).also { it.register() }
     }
 
@@ -250,34 +292,68 @@ object CoreServiceManager {
      * The config is rebuilt on purpose, outbound server domains are resolved while building it and
      * an address resolved on a network that is gone can be unusable on the new one.
      *
-     * @return True if the core is running again.
+     * Chapar: runs on the lifecycle thread and waits there behind any other reload or stop, then reads
+     * the selected profile, so the last mode switch always wins. Blocks: never call it on the main thread.
      */
-    private fun reloadCore(): Boolean {
-        if (isReloading) return false
-        val service = getService() ?: return false
-        if (!isRunning()) return false
+    private fun reloadCore(): Reload = lifecycle.submit<Reload> {
+        val service = getService() ?: return@submit Reload.NOT_RUNNING
+        if (!isRunning()) return@submit Reload.NOT_RUNNING
 
-        return try {
+        try {
             val tunFd = currentVpnInterface
 
             isReloading = true
             connectionTestScope.coroutineContext.cancelChildren()
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload start...")
 
+            queryAllOutboundTrafficStats() // Chapar: the counters end with this core; keep them in the totals
             coreController.stopLoop()
             launchCore(service, tunFd, isReload = true)
 
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload finished")
-            true
+            Reload.DONE
         } catch (e: Exception) {
             val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
             LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to reload core: $message", e)
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, message)
-            false
+            Reload.FAILED
         } finally {
             isReloading = false
         }
+    }.get()
+
+    /**
+     * Chapar: replaces the VPN interface while the core keeps running (ServiceControl.rebuildInterface). In the
+     * same queue as reloads and stops, so it never works on an interface that another step is replacing. Only for
+     * the separate packet tunnel: a core that reads the interface itself must be reloaded with the new one.
+     */
+    private fun rebuildInterface(): Reload = lifecycle.submit<Reload> {
+        val control = serviceControl?.get() ?: return@submit Reload.NOT_RUNNING
+        if (!isRunning() || currentVpnInterface == null) return@submit Reload.NOT_RUNNING
+        val rebuilt = control.rebuildInterface()
+        if (rebuilt == null) {
+            MessageHelper.sendMsg2UI(control.getService(), AppConfig.MSG_STATE_START_FAILURE, "")
+            return@submit Reload.FAILED
+        }
+        currentVpnInterface = rebuilt
+        Reload.DONE
+    }.get()
+
+    /**
+     * Chapar: waits until the stops and reloads queued so far have finished, at most [STOP_WAIT_MS] (it runs on
+     * the main thread). A stop that takes longer still runs before anything queued after it.
+     */
+    private fun awaitLifecycle(phase: String) {
+        try {
+            lifecycle.submit {}.get(STOP_WAIT_MS, TimeUnit.MILLISECONDS)
+        } catch (e: TimeoutException) {
+            LogUtil.w(AppConfig.TAG, "StartCore-Manager: $phase: core stop or reload still running after ${STOP_WAIT_MS} ms")
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "StartCore-Manager: $phase: waiting for the core lifecycle failed", e)
+        }
     }
+
+    private const val STOP_WAIT_MS = 3_000L
 
     /**
      * Queries and resets all outbound traffic counters in one core call.
@@ -299,6 +375,14 @@ object CoreServiceManager {
 
             val value = parts[2].toLongOrNull() ?: return@forEach
 
+            // Chapar: totals for the home screen, whoever asked. Only what went through the VPN server.
+            if (parts[0].startsWith(AppConfig.TAG_PROXY)) {
+                when (parts[1]) {
+                    AppConfig.UPLINK -> sentBytes.addAndGet(value)
+                    AppConfig.DOWNLINK -> receivedBytes.addAndGet(value)
+                }
+            }
+
             result.add(
                 OutboundTrafficStat(
                     tag = parts[0],
@@ -312,9 +396,26 @@ object CoreServiceManager {
     }
 
     /**
+     * Chapar: answers the home screen's question for the bytes moved so far. On the lifecycle thread, because
+     * reading the counters of a core that is being stopped reaches into freed state. No answer without a core.
+     */
+    private fun sendTraffic() {
+        if (isReloading) return // the next question, a second later, gets an answer
+        lifecycle.execute {
+            val service = getService() ?: return@execute
+            if (!isRunning()) return@execute
+            try {
+                queryAllOutboundTrafficStats()
+                MessageHelper.sendMsg2UI(service, AppConfig.MSG_TRAFFIC_RESULT, TrafficTotals(sentBytes.get(), receivedBytes.get()))
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to read the traffic counters", e)
+            }
+        }
+    }
+
+    /**
      * Measures the connection delay for the current V2Ray configuration.
      * Tests with primary URL first, then falls back to alternative URL if needed.
-     * Also fetches remote IP information if the delay test was successful.
      */
     private fun measureV2rayDelay(requestId: String) {
         val service = getService() ?: return
@@ -345,19 +446,19 @@ object CoreServiceManager {
             }
 
             ensureActive()
-            val endpoint = if (time >= 0) SpeedtestManager.getRemoteIPInfo() else null
-            val result = ConnectionTestResult(
-                delayMillis = time,
-                errorMessage = errorStr,
-                country = endpoint?.country,
-                ipAddress = endpoint?.ipAddress,
-            )
+            // Chapar: the result goes out first; the country lookup below must not delay "Connected".
+            val result = ConnectionTestResult(delayMillis = time, errorMessage = errorStr)
             withContext(Dispatchers.Main.immediate) {
                 if (isRunning()) {
                     MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_RESULT, result, requestId)
                 } else {
                     MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_CANCEL, "", requestId)
                 }
+            }
+            if (time >= 0) {
+                val exit = ChaparExit.lookUp()
+                ensureActive()
+                MessageHelper.sendMsg2UI(service, AppConfig.MSG_EXIT_COUNTRY, exit)
             }
         }.invokeOnCompletion { cause ->
             if (cause is CancellationException) {
@@ -425,8 +526,8 @@ object CoreServiceManager {
                 else -> return -1L
             }
 
+            // Chapar: connection addresses are never logged (no destination logs, SECURITY.md).
             if (destIP.isBlank() || destPort == 0L) {
-                LogUtil.d(AppConfig.TAG, "ProcessFinder: Find $network connection from $srcIP:$srcPort to :$destPort, (no dest)")
                 return -1L
             }
 
@@ -436,8 +537,6 @@ object CoreServiceManager {
                     InetSocketAddress(srcIP, srcPort.toInt()),
                     InetSocketAddress(destIP, destPort.toInt())
                 ).toLong()
-                LogUtil.d(AppConfig.TAG, "ProcessFinder: Find $network connection from $srcIP:$srcPort to $destIP:$destPort, uid=$uid")
-                //LogUtil.d(AppConfig.TAG, "ProcessFinder: Find $network connection from $srcIP:$srcPort to $destIP:$destPort, uid=$uid,${PackageUidResolver.uidToPackageName(uid.toString())}")
 
                 uid
             } catch (_: Exception) {
@@ -461,10 +560,10 @@ object CoreServiceManager {
             val serviceControl = serviceControl?.get() ?: return
             when (intent?.getIntExtra("key", 0)) {
                 AppConfig.MSG_REGISTER_CLIENT -> {
-                    if (isRunning()) {
-                        MessageHelper.sendMsg2UI(serviceControl.getService(), AppConfig.MSG_STATE_RUNNING, "")
-                    } else {
-                        MessageHelper.sendMsg2UI(serviceControl.getService(), AppConfig.MSG_STATE_NOT_RUNNING, "")
+                    // Chapar: an ordered query asks whether a daemon is there at all (ChaparPlatform).
+                    if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
+                    registerClientReply(isRunning(), isReloading, isStarting)?.let {
+                        MessageHelper.sendMsg2UI(serviceControl.getService(), it, "")
                     }
                 }
 
@@ -499,6 +598,50 @@ object CoreServiceManager {
                     }
                 }
 
+                AppConfig.MSG_STATE_REBUILD -> {
+                    LogUtil.i(AppConfig.TAG, "StartCore-Manager: Rebuild the VPN interface")
+                    if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
+                    val pendingResult = goAsync()
+                    CoroutineScope(Dispatchers.Default).launch {
+                        try {
+                            if (SettingsManager.isUsingHevTun()) {
+                                when (rebuildInterface()) {
+                                    Reload.DONE -> MessageHelper.sendMsg2UI(serviceControl.getService(), AppConfig.MSG_STATE_START_SUCCESS, "")
+                                    Reload.NOT_RUNNING -> MessageHelper.sendMsg2UI(serviceControl.getService(), AppConfig.MSG_STATE_NOT_RUNNING, "")
+                                    Reload.FAILED -> Unit // reported; the traffic stays blocked
+                                }
+                            } else {
+                                serviceControl.stopService()
+                                delay(500L)
+                                LauncherManager.startService(serviceControl.getService())
+                            }
+                        } finally {
+                            pendingResult.finish()
+                        }
+                    }
+                }
+
+                AppConfig.MSG_STATE_RELOAD -> {
+                    LogUtil.i(AppConfig.TAG, "StartCore-Manager: Reload with the selected profile")
+                    val pendingResult = goAsync()
+                    CoroutineScope(Dispatchers.Default).launch {
+                        try {
+                            // On failure reloadCore reports START_FAILURE and the VPN interface stays up without
+                            // a core: traffic is blocked rather than sent over the real network (fail closed).
+                            when (reloadCore()) {
+                                Reload.DONE -> MessageHelper.sendMsg2UI(serviceControl.getService(), AppConfig.MSG_STATE_START_SUCCESS, "")
+                                // Chapar: a switch that could not run must not leave the screen on the new mode.
+                                Reload.NOT_RUNNING -> MessageHelper.sendMsg2UI(serviceControl.getService(), AppConfig.MSG_STATE_NOT_RUNNING, "")
+                                Reload.FAILED -> Unit
+                            }
+                        } finally {
+                            pendingResult.finish()
+                        }
+                    }
+                }
+
+                AppConfig.MSG_TRAFFIC -> sendTraffic()
+
                 AppConfig.MSG_MEASURE_DELAY -> {
                     if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
                     measureV2rayDelay(intent.getStringExtra("content").orEmpty())
@@ -518,4 +661,21 @@ object CoreServiceManager {
             }
         }
     }
+}
+
+/**
+ * Chapar: the daemon's answer to the screen's state query (MSG_REGISTER_CLIENT), or null for no answer.
+ * The message receiver is registered only from a start to a stop, so:
+ * - running or reloading: running;
+ * - starting (receiver registered, first launch not returned yet): no answer, the start's own result follows.
+ *   Answering "running" would show Connected for a start that may still fail, and "failed" would show a
+ *   false failure while the start is fine;
+ * - otherwise the start finished but no core runs: a reload failed, the VPN interface is up (blocking traffic)
+ *   and the start lock is held. Report the failure; the screen then stops the service before the next start
+ *   instead of waiting 45 seconds for the start lock.
+ */
+internal fun registerClientReply(isRunning: Boolean, isReloading: Boolean, isStarting: Boolean): Int? = when {
+    isRunning || isReloading -> AppConfig.MSG_STATE_RUNNING
+    isStarting -> null
+    else -> AppConfig.MSG_STATE_START_FAILURE
 }
