@@ -151,6 +151,9 @@ fun ChaparScreen(
             val account = state.account
             TopBar(onSettings = { showSettings = true }, settingsEnabled = account is AccountState.SignedIn && !state.busy)
             state.update?.let { UpdateCard(it, onAction) }
+            if (account == AccountState.SignedOut || account == AccountState.NeedsNickname) {
+                state.serverProblem?.let { Notice(stringResource(serverTitle(it)) + "\n" + stringResource(serverHint(it))) }
+            }
             when {
                 !state.loaded || account == AccountState.Loading -> CenteredProgress()
                 account == AccountState.SignedOut -> SignInContent(state.busy, state.accountError, onAction)
@@ -657,6 +660,23 @@ private fun Notice(text: String, error: Boolean = true) {
     }
 }
 
+/** The problem in a few words, in place of "Connecting…" or "Could not connect" (D-089). */
+private fun serverTitle(status: ServerStatus): Int = when (status) {
+    ServerStatus.MAINTENANCE -> R.string.chapar_server_maintenance
+    ServerStatus.TROUBLE -> R.string.chapar_server_trouble
+    ServerStatus.UNREACHABLE -> R.string.chapar_server_unreachable
+    ServerStatus.PHONE_OFFLINE -> R.string.chapar_server_phone_offline
+    ServerStatus.ONLINE, ServerStatus.UNKNOWN -> R.string.chapar_server_online
+}
+
+/** What it means and what to do. */
+private fun serverHint(status: ServerStatus): Int = when (status) {
+    ServerStatus.MAINTENANCE -> R.string.chapar_server_maintenance_hint
+    ServerStatus.TROUBLE -> R.string.chapar_server_trouble_hint
+    ServerStatus.UNREACHABLE -> R.string.chapar_server_unreachable_hint
+    ServerStatus.PHONE_OFFLINE, ServerStatus.ONLINE, ServerStatus.UNKNOWN -> R.string.chapar_failed_hint
+}
+
 /** A newer version is ready (D-086). The button downloads it in the browser; the user installs it. */
 @Composable
 private fun UpdateCard(update: AppUpdate, onAction: (ChaparAction) -> Unit) {
@@ -814,8 +834,9 @@ private fun NicknameContent(busy: Boolean, error: AccountError?, onAction: (Chap
 @Composable
 private fun HomeContent(state: ChaparUiState, account: AccountState.SignedIn, onAction: (ChaparAction) -> Unit) {
     val connection = state.connection
+    val problem = state.serverProblem
     val statusText = stringResource(
-        when (connection) {
+        if (problem != null) serverTitle(problem) else when (connection) {
             ConnectionState.Disconnected -> R.string.chapar_status_disconnected
             ConnectionState.Connecting -> R.string.chapar_status_connecting
             ConnectionState.Connected -> when (state.tunnel) {
@@ -838,7 +859,7 @@ private fun HomeContent(state: ChaparUiState, account: AccountState.SignedIn, on
             // The words say the same; the dot only makes it quick to see.
             Box(
                 Modifier.size(10.dp).clip(CircleShape).background(
-                    when (connection) {
+                    if (problem != null) MaterialTheme.colorScheme.error else when (connection) {
                         ConnectionState.Connected -> when (state.tunnel) {
                             TunnelHealth.DEAD -> MaterialTheme.colorScheme.error
                             TunnelHealth.CHECKING -> LocalChaparColors.current.sun
@@ -880,20 +901,18 @@ private fun HomeContent(state: ChaparUiState, account: AccountState.SignedIn, on
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (connection is ConnectionState.Failed) {
+        if (connection == ConnectionState.Disconnected && state.server == ServerStatus.ONLINE) {
+            Text(
+                text = stringResource(R.string.chapar_server_online),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        // With a dead tunnel the card below says it, next to "Try again".
+        if (connection != ConnectionState.Connected && (problem != null || connection is ConnectionState.Failed)) {
             Spacer(Modifier.height(16.dp))
-            Surface(
-                color = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = stringResource(R.string.chapar_failed_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                )
-            }
+            Notice(stringResource(problem?.let(::serverHint) ?: R.string.chapar_failed_hint))
         }
         if (connection == ConnectionState.Connected && state.tunnel == TunnelHealth.DEAD) {
             Spacer(Modifier.height(16.dp))
@@ -904,7 +923,11 @@ private fun HomeContent(state: ChaparUiState, account: AccountState.SignedIn, on
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                    Text(stringResource(R.string.chapar_no_internet_hint), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = stringResource(R.string.chapar_vpn_stays_on) + " " +
+                            stringResource(problem?.let(::serverHint) ?: R.string.chapar_no_internet_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                     TextButton(
                         onClick = { onAction(ChaparAction.RetryTunnelCheck) },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer),

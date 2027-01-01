@@ -48,7 +48,22 @@ data class ChaparUiState(
     val showRules: Boolean = false,
     /** A newer version of the app, or null (D-086). */
     val update: AppUpdate? = null,
+    /** What is known about our server and the phone's internet (D-089). */
+    val server: ServerStatus = ServerStatus.UNKNOWN,
 ) {
+    /**
+     * The problem to name instead of "Connecting…" or "Could not connect", or null. A VPN that works is never called
+     * broken: then only the connection itself is shown.
+     */
+    val serverProblem: ServerStatus?
+        get() = server.takeIf {
+            it.isProblem && when (connection) {
+                ConnectionState.Connected -> tunnel == TunnelHealth.CHECKING || tunnel == TunnelHealth.DEAD
+                ConnectionState.Disconnecting -> false
+                else -> true
+            }
+        }
+
     val isRunning: Boolean
         get() = connection == ConnectionState.Connected || connection == ConnectionState.Disconnecting
 

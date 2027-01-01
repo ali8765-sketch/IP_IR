@@ -34,6 +34,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Locale
 
 /**
  * State for the Chapar screen. Service events (running, started, failed) and the VPN controls come from
@@ -90,12 +92,18 @@ class ChaparViewModel(
 
     private val trafficMeter = TrafficMeter()
 
+    /** "Ask the server now": a Connect started, or the VPN stopped answering. */
+    private val serverChecks = Channel<Unit>(Channel.CONFLATED)
+
     private val tunnelCheck = TunnelCheck(
         scope = viewModelScope,
         request = platform::checkTunnel,
         reload = platform::reloadVpn,
         record = { diagnostics.record(it) },
-        show = { health -> _uiState.update { it.copy(tunnel = health) } },
+        show = { health ->
+            _uiState.update { it.copy(tunnel = health) }
+            if (health == TunnelHealth.DEAD) serverChecks.trySend(Unit)
+        },
         now = now,
     )
 
@@ -172,6 +180,33 @@ class ChaparViewModel(
                 delay(TRAFFIC_EVERY_MS)
             }
         }
+    }
+
+    /**
+     * Keeps [ChaparUiState.server] up to date (D-089). Runs until cancelled: the activity calls it only while the screen is
+     * visible. More often while something is wrong, so the screen notices soon that it works again.
+     */
+    suspend fun watchServer() {
+        while (true) {
+            checkServer()
+            val pause = if (_uiState.value.server.isProblem) SERVER_RETRY_MS else SERVER_EVERY_MS
+            withTimeoutOrNull(pause) { serverChecks.receive() }
+        }
+    }
+
+    private suspend fun checkServer() {
+        var status = askServer()
+        if (status == ServerStatus.UNREACHABLE) {
+            // One lost request on a weak network is not a broken server.
+            delay(SERVER_SECOND_TRY_MS)
+            status = askServer()
+        }
+        _uiState.update { it.copy(server = status) }
+    }
+
+    private suspend fun askServer(): ServerStatus = withContext(io) {
+        val status = account.serverStatus()
+        if (status == ServerStatus.UNREACHABLE && !platform.phoneHasInternet()) ServerStatus.PHONE_OFFLINE else status
     }
 
     private fun updateTunnelCheck(event: MainServiceEvent) {
@@ -291,6 +326,7 @@ class ChaparViewModel(
         cancelledStart?.cancel()
         startSent = false
         _uiState.update { it.copy(connection = ConnectionState.Connecting) }
+        serverChecks.trySend(Unit)
         connectJob = viewModelScope.launch {
             var starting = false
             try {
@@ -302,7 +338,7 @@ class ChaparViewModel(
                     if (_uiState.value.selectedGuid == null) {
                         // Only a Tor link of an older version is stored and the server cannot be reached.
                         diagnostics.record(ChaparEvent.PROFILE_MISSING)
-                        platform.showError(R.string.chapar_connect_failed)
+                        if (!_uiState.value.server.isProblem) platform.showError(R.string.chapar_connect_failed)
                         return@launch
                     }
                     starting = true
@@ -321,6 +357,8 @@ class ChaparViewModel(
     }
 
     private suspend fun handleConnectFailure(outcome: ChaparAccountService.ConnectOutcome) {
+        // Find out why before the screen leaves "Connecting", so it names the reason at once (D-089).
+        if (outcome is ChaparAccountService.ConnectOutcome.Failed && !_uiState.value.server.isProblem) checkServer()
         _uiState.update { it.copy(connection = ConnectionState.Disconnected) }
         when (outcome) {
             ChaparAccountService.ConnectOutcome.SignedOut -> {
@@ -336,7 +374,8 @@ class ChaparViewModel(
 
             is ChaparAccountService.ConnectOutcome.Failed -> {
                 diagnostics.record(ChaparEvent.KEY_FAILED, error = outcome.error)
-                platform.showError(connectErrorText(outcome.error))
+                // With a known problem the screen itself says what is wrong, and keeps saying it.
+                if (!_uiState.value.server.isProblem) platform.showError(connectErrorText(outcome.error))
             }
 
             is ChaparAccountService.ConnectOutcome.Ready -> Unit
@@ -442,6 +481,7 @@ class ChaparViewModel(
 
                     is ChaparAccountService.SignInOutcome.Failed -> {
                         diagnostics.record(ChaparEvent.SIGN_IN_FAILED, error = outcome.error)
+                        serverChecks.trySend(Unit)
                         val keepNickname = nickname != null &&
                             (outcome.error == AccountError.NICKNAME_TAKEN || outcome.error == AccountError.INVALID_NICKNAME)
                         if (!keepNickname) pendingIdToken = null
@@ -564,6 +604,7 @@ class ChaparViewModel(
                 ConnectionState.Disconnected -> "not connected"
                 is ConnectionState.Failed -> "start failed"
             },
+            "Server: " + state.server.name.lowercase(Locale.ROOT).replace('_', ' '),
         )
     }
 
@@ -726,6 +767,9 @@ class ChaparViewModel(
         internal const val WATCHDOG_MS = 45_000L
         internal const val TRAFFIC_EVERY_MS = 1_000L
         internal const val UPDATE_EVERY_MS = 60 * 60_000L
+        internal const val SERVER_EVERY_MS = 60_000L
+        internal const val SERVER_RETRY_MS = 20_000L
+        internal const val SERVER_SECOND_TRY_MS = 2_000L
 
         /** Apps with a launcher icon (visible through the manifest's <queries>), Chapar itself excluded, each with
          *  its icon at the list's size. Package-manager and bitmap work: call it on Dispatchers.IO. */

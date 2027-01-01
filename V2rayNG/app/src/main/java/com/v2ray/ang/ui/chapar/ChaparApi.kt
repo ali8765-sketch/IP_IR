@@ -60,6 +60,12 @@ class ChaparApi(
     private val base = baseUrl.trimEnd('/')
     private val gson = Gson()
 
+    /** For [status]: the user waits for a word, so this gives up long before a Connect would. */
+    private val quickClient = client.newBuilder()
+        .connectTimeout(STATUS_SECONDS, TimeUnit.SECONDS)
+        .callTimeout(STATUS_SECONDS, TimeUnit.SECONDS)
+        .build()
+
     val isConfigured: Boolean get() = base.startsWith("https://")
 
     fun signIn(idToken: String, nickname: String?): SignedIn {
@@ -103,6 +109,18 @@ class ChaparApi(
     fun newerVersion(installed: String, abis: List<String>): AppUpdate? =
         ChaparUpdate.parse(execute(Request.Builder().url(url("/version.json")).get().build()) { it.limitedBody() }, installed, base, abis)
 
+    /** What the server says about itself (D-089); UNREACHABLE when it does not answer. Sends nothing about the user. */
+    fun status(): ServerStatus = try {
+        val request = Request.Builder().url(url("/api/v1/status")).get().build()
+        ServerStatus.fromWord(call(request, quickClient).string("state"))
+    } catch (e: ChaparApiException) {
+        when {
+            e.code == ChaparApiException.NETWORK || e.code == ChaparApiException.NETWORK_AFTER_SEND -> ServerStatus.UNREACHABLE
+            e.httpStatus >= 500 -> ServerStatus.UNREACHABLE // the web server is up, the service behind it is not
+            else -> ServerStatus.UNKNOWN // a server without this answer, or a network that answers in its place
+        }
+    }
+
     fun logout(token: String) {
         execute(post("/api/v1/logout", "", token)) { }
     }
@@ -123,7 +141,7 @@ class ChaparApi(
 
     private fun Request.Builder.bearer(token: String) = header("Authorization", "Bearer $token")
 
-    private fun call(request: Request): JsonObject = execute(request) { response ->
+    private fun call(request: Request, by: OkHttpClient = client): JsonObject = execute(request, by) { response ->
         gson.fromJson(response.limitedBody(), JsonObject::class.java)
             ?: throw ChaparApiException(ChaparApiException.BAD_RESPONSE, response.code)
     }
@@ -139,9 +157,9 @@ class ChaparApi(
      * Runs [request] and [onSuccess]. Every failure becomes a [ChaparApiException]: reading the body can fail
      * after the headers arrived, and a malformed answer must never crash the app.
      */
-    private fun <T> execute(request: Request, onSuccess: (Response) -> T): T {
+    private fun <T> execute(request: Request, by: OkHttpClient = client, onSuccess: (Response) -> T): T {
         val response = try {
-            client.newCall(request).execute()
+            by.newCall(request).execute()
         } catch (e: IOException) {
             throw ChaparApiException(classify(e))
         }
@@ -174,6 +192,7 @@ class ChaparApi(
     companion object {
         private val JSON = "application/json".toMediaType()
         private const val MAX_BODY_BYTES = 64L * 1024
+        private const val STATUS_SECONDS = 6L
 
         /** Only failures that happen before anything was sent count as "offline" ([ChaparApiException.NETWORK]). */
         internal fun classify(e: IOException): String = when (e) {

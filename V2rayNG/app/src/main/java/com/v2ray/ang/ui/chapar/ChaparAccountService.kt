@@ -113,6 +113,9 @@ class ChaparAccountService(
         }
     }
 
+    /** What our server says about itself (D-089). Needs no account. */
+    fun serverStatus(): ServerStatus = api.status()
+
     /** Ends the session on the server if it can be reached; always forgets it locally. */
     fun signOut() {
         runCatching { session.token() }.getOrNull()?.let { token -> runCatching { api.logout(token) } }

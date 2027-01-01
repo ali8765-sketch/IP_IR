@@ -1,130 +1,141 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Chapar screen in Persian (D-057). Same keys as values/strings_chapar.xml; plain words, never "VLESS", "config", or "server". -->
+<!-- Chapar screen in Persian (D-057). Same keys as values/strings_chapar.xml; plain words, never "VLESS" or "config". -->
 <resources>
     <string name="chapar_settings">تنظیمات</string>
 
-    <string name="chapar_status_disconnected">وصل نیست</string>
-    <string name="chapar_status_connecting">در حال اتصال…</string>
-    <string name="chapar_status_connected">وصل است</string>
+    <string name="chapar_status_disconnected">اتصال برقرار نیست</string>
+    <string name="chapar_status_connecting">در حال برقراری اتصال…</string>
+    <string name="chapar_status_connected">اتصال برقرار است</string>
     <string name="chapar_status_disconnecting">در حال قطع اتصال…</string>
     <string name="chapar_status_failed">اتصال برقرار نشد</string>
-    <string name="chapar_failed_hint">اتصال اینترنت خود را بررسی کنید و دوباره امتحان کنید.</string>
+    <string name="chapar_failed_hint">لطفاً اینترنت گوشی خود را بررسی کنید و دوباره تلاش کنید.</string>
     <string name="chapar_status_checking">در حال بررسی اتصال…</string>
-    <string name="chapar_status_no_internet">وصل است، ولی اینترنت جواب نمی‌دهد</string>
-    <string name="chapar_no_internet_hint">VPN روشن می‌ماند و چیزی بیرون از آن نمی‌رود. اینترنت گوشی را بررسی کنید، بعد دوباره امتحان کنید.</string>
-    <string name="chapar_action_retry">دوباره امتحان کنید</string>
+    <string name="chapar_status_no_internet">اتصال برقرار است، اما اینترنت پاسخ نمی‌دهد</string>
+    <string name="chapar_no_internet_hint">لطفاً اینترنت گوشی خود را بررسی کنید و دوباره تلاش کنید.</string>
+    <string name="chapar_vpn_stays_on">VPN روشن می‌ماند و چیزی بیرون از آن فرستاده نمی‌شود.</string>
+    <string name="chapar_action_retry">تلاش دوباره</string>
+
+    <!-- What is known about our server (D-089). -->
+    <string name="chapar_server_online">سرور روشن و در دسترس است</string>
+    <string name="chapar_server_maintenance">سرور در حال تعمیر است</string>
+    <string name="chapar_server_maintenance_hint">در حال تعمیر یا به‌روزرسانی سرور هستیم. لطفاً چند دقیقهٔ دیگر دوباره تلاش کنید.</string>
+    <string name="chapar_server_trouble">اختلال موقت در سرور</string>
+    <string name="chapar_server_trouble_hint">ارتباط سرور با ایران قطع شده است و ممکن است سایت‌ها کند باز شوند یا باز نشوند. گوشی شما مشکلی ندارد. لطفاً چند دقیقهٔ دیگر دوباره تلاش کنید.</string>
+    <string name="chapar_server_unreachable">سرور پاسخ نمی‌دهد</string>
+    <string name="chapar_server_unreachable_hint">اینترنت گوشی شما برقرار است، اما سرور ما پاسخ نمی‌دهد. ممکن است در حال تعمیر یا به‌روزرسانی باشد. لطفاً چند دقیقهٔ دیگر دوباره تلاش کنید.</string>
+    <string name="chapar_server_phone_offline">گوشی شما به اینترنت وصل نیست</string>
 
     <!-- A newer version of the app (D-086). -->
     <string name="chapar_update_title">نسخهٔ %1$s چاپار آماده است</string>
-    <string name="chapar_update_body">نسخهٔ جدید را دانلود و روی همین نسخه نصب کنید. از حسابتان خارج نمی‌شوید.</string>
+    <string name="chapar_update_body">نسخهٔ جدید را دانلود کنید و روی همین نسخه نصب کنید. نیازی به ورود دوباره به حساب نیست.</string>
     <string name="chapar_update_action">به‌روزرسانی</string>
-    <string name="chapar_update_notice">برای دانلود نسخهٔ جدید بزنید.</string>
+    <string name="chapar_update_notice">برای دانلود نسخهٔ جدید، این پیام را لمس کنید.</string>
     <string name="chapar_update_channel">نسخه‌های جدید</string>
 
-    <string name="chapar_hint_connect">برای اتصال بزنید</string>
-    <string name="chapar_hint_disconnect">برای قطع اتصال بزنید</string>
+    <string name="chapar_hint_connect">برای اتصال، دکمه را فشار دهید</string>
+    <string name="chapar_hint_disconnect">برای قطع اتصال، دکمه را فشار دهید</string>
     <string name="chapar_hint_wait">لطفاً صبر کنید</string>
-    <string name="chapar_hint_cancel">برای لغو بزنید</string>
+    <string name="chapar_hint_cancel">برای لغو، دکمه را فشار دهید</string>
     <string name="chapar_action_cancel">لغو اتصال</string>
-    <string name="chapar_action_connect">اتصال</string>
+    <string name="chapar_action_connect">برقراری اتصال</string>
     <string name="chapar_action_disconnect">قطع اتصال</string>
 
-    <string name="chapar_iran_note">همهٔ ترافیک وب شما از سرور ما در ایران خارج می‌شود، پس هر سایتی آی‌پی ایران می‌بیند. سایت‌هایی که در ایران فیلتر هستند، مثل یوتیوب، اینستاگرام و تلگرام، باز نمی‌شوند. «برنامه‌های بیرون از VPN» (در تنظیمات) از اینترنت معمولی شما استفاده می‌کنند. شبکهٔ ایران می‌تواند ببیند چه سایت‌هایی را باز می‌کنید، نه اینکه روی آن‌ها چه می‌کنید. ممکن است بعضی سایت‌ها و درگاه‌های پرداخت آدرس سرور ما را قبول نکنند.</string>
+    <string name="chapar_iran_note">تمام ترافیک وب شما از سرور ما در ایران عبور می‌کند؛ بنابراین همهٔ سایت‌ها یک آدرس ایرانی می‌بینند. سایت‌هایی که در ایران فیلتر هستند، مانند یوتیوب، اینستاگرام و تلگرام، باز نمی‌شوند. برنامه‌هایی که در تنظیمات، در بخش «برنامه‌های بیرون از VPN» انتخاب می‌کنید، از اینترنت معمولی شما استفاده می‌کنند. شبکهٔ ایران می‌تواند ببیند به کدام سایت‌ها سر می‌زنید، اما نمی‌بیند در آن‌ها چه کاری انجام می‌دهید. ممکن است بعضی از سایت‌ها و درگاه‌های پرداخت، آدرس سرور ما را نپذیرند.</string>
     <string name="chapar_exit_city">شیراز</string>
     <string name="chapar_place_welcome">به %1$s خوش آمدید</string>
     <string name="chapar_place_country">کشور شما برای سایت‌ها: %1$s</string>
     <string name="chapar_place_waiting">در حال بررسی موقعیت…</string>
-    <string name="chapar_place_unknown">موقعیت بررسی نشد</string>
+    <string name="chapar_place_unknown">بررسی موقعیت ممکن نشد</string>
     <string name="chapar_download">دانلود</string>
     <string name="chapar_upload">آپلود</string>
     <string name="chapar_speed_kb">کیلوبایت در ثانیه</string>
     <string name="chapar_speed_mb">مگابایت در ثانیه</string>
     <string name="chapar_speed_gb">گیگابایت در ثانیه</string>
-    <string name="chapar_total_kb">در کل %1$s کیلوبایت</string>
-    <string name="chapar_total_mb">در کل %1$s مگابایت</string>
-    <string name="chapar_total_gb">در کل %1$s گیگابایت</string>
-    <string name="chapar_start_refused">اندروید اجازه نداد چاپار VPN را روشن کند. درخواست VPN را تأیید کنید یا VPN همیشه‌روشنِ برنامهٔ دیگری را خاموش کنید و دوباره امتحان کنید.</string>
+    <string name="chapar_total_kb">مجموع: %1$s کیلوبایت</string>
+    <string name="chapar_total_mb">مجموع: %1$s مگابایت</string>
+    <string name="chapar_total_gb">مجموع: %1$s گیگابایت</string>
+    <string name="chapar_start_refused">اندروید اجازه نداد چاپار VPN را روشن کند. لطفاً درخواست VPN را تأیید کنید یا اگر «VPN همیشه روشن» برای برنامهٔ دیگری فعال است، آن را خاموش کنید و دوباره تلاش کنید.</string>
 
     <string name="chapar_welcome_title">به چاپار خوش آمدید</string>
-    <string name="chapar_welcome_body">وی‌پی‌ان رایگان برای ایرانیان خارج از کشور، با سرور ما در ایران. بدون تبلیغ و بدون ثبت سایت‌هایی که باز می‌کنید.\nبرای اتصال با حساب Gmail خود وارد شوید.</string>
+    <string name="chapar_welcome_body">وی‌پی‌ان رایگان برای ایرانیان خارج از کشور، با سروری در ایران. بدون تبلیغ و بدون ثبت سایت‌هایی که باز می‌کنید.\nبرای اتصال، با حساب Gmail خود وارد شوید.</string>
     <string name="chapar_sign_in">ورود با گوگل</string>
-    <string name="chapar_privacy_note">ما فقط یک کد درهم‌شده از شناسهٔ گوگل شما، اسم مستعارتان و مقدار مصرفتان را نگه می‌داریم. ایمیل، آی‌پی و سایت‌هایی که باز می‌کنید هرگز ذخیره نمی‌شوند. گوگل می‌بیند که وارد شده‌اید و چاپار به Google Play services نیاز دارد. همهٔ ترافیک وب شما از سرور ما در ایران خارج می‌شود و شبکهٔ ایران می‌تواند ببیند چه سایت‌هایی را باز می‌کنید (نه اینکه روی آن‌ها چه می‌کنید). برای نشان دادن کشوری که سایت‌ها می‌بینند، برنامه از داخل VPN از Cloudflare می‌پرسد و Cloudflare فقط آدرس سرور ما را می‌بیند. حسابتان را می‌توانید در تنظیمات حذف کنید.</string>
+    <string name="chapar_privacy_note">ما فقط یک کد درهم‌شده از شناسهٔ گوگل شما، نام مستعار و میزان مصرفتان را نگه می‌داریم. ایمیل، آدرس آی‌پی و سایت‌هایی که باز می‌کنید هرگز ذخیره نمی‌شوند. گوگل می‌بیند که وارد شده‌اید و چاپار به Google Play services نیاز دارد. تمام ترافیک وب شما از سرور ما در ایران عبور می‌کند و شبکهٔ ایران می‌تواند ببیند به کدام سایت‌ها سر می‌زنید (اما نمی‌بیند در آن‌ها چه کاری انجام می‌دهید). برای نمایش کشوری که سایت‌ها می‌بینند، برنامه از داخل VPN از Cloudflare می‌پرسد و Cloudflare فقط آدرس سرور ما را می‌بیند. حساب خود را می‌توانید در تنظیمات حذف کنید.</string>
 
-    <string name="chapar_error_network">به چاپار دسترسی نداریم. اینترنت خود را بررسی کنید و دوباره امتحان کنید.</string>
-    <string name="chapar_error_gmail_only">فقط حساب‌های Gmail می‌توانند از چاپار استفاده کنند. یک حساب ‎@gmail.com انتخاب کنید.</string>
-    <string name="chapar_error_signup_closed">ظرفیت سرویس فعلاً تکمیل است. لطفاً بعداً دوباره امتحان کنید.</string>
-    <string name="chapar_error_nickname_taken">این اسم مستعار گرفته شده. اسم دیگری امتحان کنید.</string>
-    <string name="chapar_error_invalid_nickname">از ۳ تا ۲۰ حرف انگلیسی، عدد یا _ استفاده کنید.</string>
-    <string name="chapar_connect_failed">چاپار نتوانست اتصال شما را آماده کند. کمی بعد دوباره امتحان کنید.</string>
-    <string name="chapar_error_failed">ورود انجام نشد. لطفاً دوباره امتحان کنید.</string>
-    <string name="chapar_error_rate_limited">در مدت کوتاهی خیلی زیاد امتحان کردید. یک دقیقه صبر کنید و دوباره امتحان کنید.</string>
-    <string name="chapar_error_server_busy">چاپار الان شلوغ است. کمی بعد دوباره امتحان کنید.</string>
-    <string name="chapar_error_insecure">امنیت اتصال به چاپار تأیید نشد. با یک شبکهٔ دیگر امتحان کنید.</string>
+    <string name="chapar_error_network">دسترسی به چاپار ممکن نیست. لطفاً اینترنت خود را بررسی کنید و دوباره تلاش کنید.</string>
+    <string name="chapar_error_gmail_only">فقط با حساب Gmail می‌توان از چاپار استفاده کرد. لطفاً یک حساب ‎@gmail.com انتخاب کنید.</string>
+    <string name="chapar_error_signup_closed">ظرفیت سرویس در حال حاضر تکمیل است. لطفاً بعداً دوباره تلاش کنید.</string>
+    <string name="chapar_error_nickname_taken">این نام مستعار قبلاً انتخاب شده است. لطفاً نام دیگری انتخاب کنید.</string>
+    <string name="chapar_error_invalid_nickname">نام باید ۳ تا ۲۰ نویسه باشد: حروف انگلیسی، عدد یا _.</string>
+    <string name="chapar_connect_failed">چاپار نتوانست اتصال شما را آماده کند. لطفاً کمی بعد دوباره تلاش کنید.</string>
+    <string name="chapar_error_failed">ورود انجام نشد. لطفاً دوباره تلاش کنید.</string>
+    <string name="chapar_error_rate_limited">تعداد تلاش‌ها در مدت کوتاه زیاد بوده است. لطفاً یک دقیقه صبر کنید و دوباره تلاش کنید.</string>
+    <string name="chapar_error_server_busy">سرور چاپار در حال حاضر شلوغ است. لطفاً کمی بعد دوباره تلاش کنید.</string>
+    <string name="chapar_error_insecure">امنیت اتصال به چاپار تأیید نشد. لطفاً با شبکهٔ دیگری تلاش کنید.</string>
 
-    <string name="chapar_nickname_title">یک اسم مستعار انتخاب کنید</string>
-    <string name="chapar_nickname_body">از آن برای خوش‌آمدگویی استفاده می‌کنیم. اسم واقعی یا اسمی که دیگران در اینترنت با آن شما را می‌شناسند ننویسید.</string>
-    <string name="chapar_nickname_label">اسم مستعار</string>
-    <string name="chapar_nickname_hint">۳ تا ۲۰ کاراکتر: حرف انگلیسی، عدد و _</string>
+    <string name="chapar_nickname_title">یک نام مستعار انتخاب کنید</string>
+    <string name="chapar_nickname_body">با این نام به شما خوشامد می‌گوییم. لطفاً نام واقعی خود یا نامی را که دیگران در اینترنت با آن شما را می‌شناسند، ننویسید.</string>
+    <string name="chapar_nickname_label">نام مستعار</string>
+    <string name="chapar_nickname_hint">۳ تا ۲۰ نویسه: حروف انگلیسی، عدد و _</string>
     <string name="chapar_continue">ادامه</string>
     <string name="chapar_cancel">لغو</string>
 
-    <string name="chapar_usage_line">%1$s گیگ باقی مانده · تمدید در %2$s</string>
-    <string name="chapar_usage_over">حجم شما تمام شده. در %1$s دوباره برمی‌گردد.</string>
-    <string name="chapar_account_disabled">حساب شما غیرفعال شده و اتصالتان فعلاً کار نمی‌کند.</string>
+    <string name="chapar_usage_line">%1$s گیگابایت باقی مانده · تمدید در %2$s</string>
+    <string name="chapar_usage_over">حجم شما به پایان رسیده است و در %1$s تمدید می‌شود.</string>
+    <string name="chapar_account_disabled">حساب شما غیرفعال شده است و اتصال در حال حاضر کار نمی‌کند.</string>
 
-    <string name="chapar_signed_in_as">وارد شده با %1$s</string>
+    <string name="chapar_signed_in_as">با نام %1$s وارد شده‌اید</string>
     <string name="chapar_sign_out">خروج از حساب</string>
     <string name="chapar_delete_account">حذف حساب</string>
-    <string name="chapar_delete_title">حسابتان حذف شود؟</string>
-    <string name="chapar_delete_body">این کار برگشت‌پذیر نیست. اتصالتان ظرف چند دقیقه قطع می‌شود و اسم مستعارتان پاک می‌شود. تا پایان ماه فقط یک کد درهم‌شده از شناسهٔ گوگل شما و مصرف این ماه را نگه می‌داریم، تا ثبت‌نام دوباره حجم شما را از نو شروع نکند.</string>
+    <string name="chapar_delete_title">حساب شما حذف شود؟</string>
+    <string name="chapar_delete_body">این کار قابل بازگشت نیست. اتصال شما ظرف چند دقیقه قطع و نام مستعارتان حذف می‌شود. تا پایان ماه فقط یک کد درهم‌شده از شناسهٔ گوگل شما و میزان مصرف این ماه را نگه می‌داریم تا با ثبت‌نام دوباره، حجم شما از نو شروع نشود.</string>
     <string name="chapar_delete_confirm">حذف</string>
     <string name="chapar_account_deleted">حساب شما حذف شد</string>
-    <string name="chapar_delete_failed">حذف حساب انجام نشد. دوباره امتحان کنید.</string>
-    <string name="chapar_delete_signed_out">حساب شما حذف نشد، چون از حساب خارج شده بودید. دوباره وارد شوید و بعد آن را از تنظیمات حذف کنید.</string>
+    <string name="chapar_delete_failed">حذف حساب انجام نشد. لطفاً دوباره تلاش کنید.</string>
+    <string name="chapar_delete_signed_out">حساب شما حذف نشد، چون از حساب خارج شده بودید. لطفاً دوباره وارد شوید و سپس حساب را از تنظیمات حذف کنید.</string>
     <string name="chapar_rules_title">پیش از اتصال</string>
-    <string name="chapar_rules_body">از چاپار برای هک، حمله، هرزنامه یا هر کار غیرقانونی استفاده نکنید. حسابی که این قانون را بشکند برای همیشه بسته می‌شود.</string>
+    <string name="chapar_rules_body">از چاپار برای هک، حمله، ارسال هرزنامه یا هر کار غیرقانونی استفاده نکنید. حساب‌هایی که این قانون را رعایت نکنند، برای همیشه مسدود می‌شوند.</string>
     <string name="chapar_rules_agree">موافقم</string>
 
     <string name="chapar_report_problem">گزارش اتصال</string>
-    <string name="chapar_report_problem_note">ببینید چه اتفاقی افتاده و برای درخواست کمک آن را کپی کنید.</string>
+    <string name="chapar_report_problem_note">ببینید چه اتفاقی افتاده است و هنگام درخواست کمک، گزارش را کپی کنید.</string>
     <string name="chapar_report_title">گزارش اتصال</string>
-    <string name="chapar_report_body">این گزارش هیچ کلید، آدرس سرور یا سایتی که باز کرده‌اید ندارد. اگر کمک لازم دارید، آن را کپی کنید و برای ما بفرستید.</string>
+    <string name="chapar_report_body">در این گزارش هیچ کلید، آدرس سرور یا سایتی که باز کرده‌اید وجود ندارد. اگر به کمک نیاز دارید، آن را کپی کنید و برای ما بفرستید.</string>
     <string name="chapar_report_copy">کپی</string>
     <string name="chapar_report_close">بستن</string>
     <string name="chapar_report_copied">گزارش کپی شد</string>
 
     <string name="chapar_bypass_title">برنامه‌های بیرون از VPN</string>
-    <string name="chapar_bypass_note">برنامه‌هایی را انتخاب کنید که از اینترنت خود شما استفاده کنند.</string>
-    <string name="chapar_bypass_warning">برنامه‌هایی که اینجا انتخاب می‌کنید از اینترنت و آدرس واقعی شما استفاده می‌کنند و چاپار از آن‌ها محافظت نمی‌کند. اندروید این را روی هر برنامه‌ای هم که شناسهٔ کاربری‌اش با برنامهٔ انتخاب‌شده یکی است اعمال می‌کند (کم پیش می‌آید، بیشتر برنامه‌های سیستمی).</string>
+    <string name="chapar_bypass_note">برنامه‌هایی را انتخاب کنید که باید از اینترنت معمولی شما استفاده کنند.</string>
+    <string name="chapar_bypass_warning">برنامه‌هایی که اینجا انتخاب می‌کنید، از اینترنت و آدرس واقعی شما استفاده می‌کنند و چاپار از آن‌ها محافظت نمی‌کند. اندروید این تنظیم را برای هر برنامه‌ای که شناسهٔ کاربری مشترکی با برنامهٔ انتخاب‌شده دارد نیز اعمال می‌کند (به‌ندرت پیش می‌آید و بیشتر دربارهٔ برنامه‌های سیستمی است).</string>
     <string name="chapar_bypass_search">جست‌وجوی برنامه‌ها</string>
     <string name="chapar_bypass_on">بیرون از VPN</string>
     <string name="chapar_bypass_off">از VPN استفاده می‌کند</string>
     <string name="chapar_bypass_save">ذخیره</string>
     <string name="chapar_bypass_selected">بیرون از VPN · %1$d</string>
     <string name="chapar_bypass_all">همهٔ برنامه‌ها</string>
-    <string name="chapar_bypass_clear">همه را بردار</string>
+    <string name="chapar_bypass_clear">حذف همه</string>
     <string name="chapar_bypass_none">برنامه‌ای پیدا نشد</string>
     <string name="chapar_always_on_title">جلوگیری از نشت</string>
-    <string name="chapar_always_on_note">در تنظیمات VPN اندروید، روی چرخ‌دندهٔ کنار چاپار بزنید و «Always-on VPN» و «Block connections without VPN» را روشن کنید. آن وقت اگر VPN قطع شود، آدرس واقعی شما هرگز استفاده نمی‌شود.</string>
+    <string name="chapar_always_on_note">در تنظیمات VPN اندروید، چرخ‌دندهٔ کنار چاپار را فشار دهید و گزینه‌های «Always-on VPN» و «Block connections without VPN» را روشن کنید. در این صورت، اگر VPN قطع شود، آدرس واقعی شما هرگز استفاده نمی‌شود.</string>
 
     <string name="chapar_feedback_title">ارسال پیام</string>
-    <string name="chapar_feedback_note">مشکلی را گزارش کنید، پیشنهاد بدهید یا هر چیزی به ما بگویید.</string>
+    <string name="chapar_feedback_note">مشکلی را گزارش کنید، پیشنهاد بدهید یا هر نکتهٔ دیگری را با ما در میان بگذارید.</string>
     <string name="chapar_feedback_kind_problem">مشکل</string>
     <string name="chapar_feedback_kind_idea">پیشنهاد</string>
     <string name="chapar_feedback_kind_other">سایر</string>
     <string name="chapar_feedback_label">پیام شما</string>
     <string name="chapar_feedback_counter">%1$d / %2$d</string>
-    <string name="chapar_feedback_attach">پیوست گزارش اتصال</string>
-    <string name="chapar_feedback_attach_note">فقط رویدادهای اتصال، هرگز سایت‌هایی که باز کرده‌اید.</string>
-    <string name="chapar_feedback_privacy">اسم مستعار شما همراه پیام دیده می‌شود. اطلاعات شخصی ننویسید. پیام‌ها بعد از ۳۰ روز پاک می‌شوند.</string>
+    <string name="chapar_feedback_attach">پیوست کردن گزارش اتصال</string>
+    <string name="chapar_feedback_attach_note">فقط رویدادهای اتصال، نه سایت‌هایی که باز کرده‌اید.</string>
+    <string name="chapar_feedback_privacy">نام مستعار شما همراه پیام دیده می‌شود. لطفاً اطلاعات شخصی ننویسید. پیام‌ها پس از ۳۰ روز حذف می‌شوند.</string>
     <string name="chapar_feedback_send">ارسال</string>
-    <string name="chapar_feedback_sent">ممنون. پیام شما فرستاده شد.</string>
-    <string name="chapar_feedback_failed">پیام فرستاده نشد. دوباره امتحان کنید.</string>
-    <string name="chapar_error_feedback_limit">در هر روز حداکثر ۵ پیام می‌توانید بفرستید. فردا دوباره امتحان کنید.</string>
+    <string name="chapar_feedback_sent">سپاسگزاریم. پیام شما ارسال شد.</string>
+    <string name="chapar_feedback_failed">پیام ارسال نشد. لطفاً دوباره تلاش کنید.</string>
+    <string name="chapar_error_feedback_limit">در هر روز حداکثر ۵ پیام می‌توانید ارسال کنید. لطفاً فردا دوباره تلاش کنید.</string>
     <string name="chapar_language_title">زبان</string>
     <string name="chapar_language_system">زبان گوشی</string>
 
-    <string name="chapar_settings_about">درباره</string>
+    <string name="chapar_settings_about">دربارهٔ چاپار</string>
     <string name="chapar_about_version">چاپار %1$s</string>
     <string name="chapar_about_license">نرم‌افزار آزاد با مجوز GPL-3.0، ساخته‌شده بر پایهٔ v2rayNG، بدون هیچ ضمانتی. کد منبع عمومی است: github.com/ali8765-sketch/IP_IR</string>
     <string name="chapar_licenses">مجوزهای متن‌باز</string>

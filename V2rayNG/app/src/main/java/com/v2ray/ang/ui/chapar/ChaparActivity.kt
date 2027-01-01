@@ -74,6 +74,9 @@ class ChaparActivity : BaseComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.watchTraffic() }
         }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.watchServer() }
+        }
     }
 
     override fun onResume() {

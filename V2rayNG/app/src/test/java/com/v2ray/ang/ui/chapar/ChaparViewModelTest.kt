@@ -51,6 +51,8 @@ class ChaparViewModelTest {
         var trafficQueries = 0
         override fun queryTraffic() { trafficQueries++ }
         override fun checkTunnel(requestId: String) { checks += requestId }
+        var internet = true
+        override fun phoneHasInternet() = internet
         override fun stopVpn() { stops++ }
         override fun reloadVpn() { reloads++ }
         override fun rebuildVpn(onNotRunning: () -> Unit) { restarts += onNotRunning }
@@ -92,8 +94,12 @@ class ChaparViewModelTest {
 
     /** Bodies of the messages the fake backend received. */
     private val sentFeedback = mutableListOf<String>()
+    private var serverDown = false
+    private var statusQuestions = 0
     private val client = OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request()
+        if (request.url.encodedPath == "/api/v1/status") statusQuestions++
+        if (serverDown) throw java.net.ConnectException("refused")
         if (request.url.encodedPath == "/api/v1/feedback") {
             sentFeedback += okio.Buffer().also { request.body!!.writeTo(it) }.readUtf8()
         }
@@ -238,6 +244,111 @@ class ChaparViewModelTest {
         val stopped = platform.trafficQueries
         advanceTimeBy(5_000)
         assertEquals(stopped, platform.trafficQueries)
+    }
+
+    // ---- What the screen says about our server (D-089)
+
+    private fun serverSays(word: String) { routes["GET" to "/api/v1/status"] = 200 to """{"state":"$word"}""" }
+
+    private fun TestScope.screenVisible() {
+        backgroundScope.launch { vm.watchServer() }
+        runCurrent()
+    }
+
+    @Test
+    fun theServersOwnWordIsShownAndAskedAgainSoonerWhileSomethingIsWrong() = runTest(dispatcher) {
+        serverSays("ok")
+        screenVisible()
+        assertEquals(ServerStatus.ONLINE, state.server)
+        assertNull(state.serverProblem)
+        serverSays("maintenance")
+        advanceTimeBy(ChaparViewModel.SERVER_EVERY_MS + 1)
+        assertEquals(ServerStatus.MAINTENANCE, state.serverProblem)
+        serverSays("trouble")
+        advanceTimeBy(ChaparViewModel.SERVER_RETRY_MS + 1)
+        assertEquals(ServerStatus.TROUBLE, state.serverProblem)
+        serverSays("ok")
+        advanceTimeBy(ChaparViewModel.SERVER_RETRY_MS + 1)
+        assertNull(state.serverProblem)
+    }
+
+    @Test
+    fun anUnknownWordOrAnOlderServerSaysNothing() = runTest(dispatcher) {
+        screenVisible() // no such answer: 404
+        assertEquals(ServerStatus.UNKNOWN, state.server)
+        serverSays("something new")
+        advanceTimeBy(ChaparViewModel.SERVER_EVERY_MS + 1)
+        assertEquals(ServerStatus.UNKNOWN, state.server)
+        assertNull(state.serverProblem)
+    }
+
+    @Test
+    fun aSilentServerIsToldApartFromAPhoneWithoutInternet() = runTest(dispatcher) {
+        serverDown = true
+        screenVisible()
+        assertEquals(ServerStatus.UNKNOWN, state.server) // one lost request proves nothing
+        advanceTimeBy(ChaparViewModel.SERVER_SECOND_TRY_MS + 1)
+        assertEquals(ServerStatus.UNREACHABLE, state.server)
+        platform.internet = false
+        advanceTimeBy(ChaparViewModel.SERVER_RETRY_MS + ChaparViewModel.SERVER_SECOND_TRY_MS + 1)
+        assertEquals(ServerStatus.PHONE_OFFLINE, state.server)
+    }
+
+    @Test
+    fun aGatewayErrorMeansTheServiceIsDown() = runTest(dispatcher) {
+        routes["GET" to "/api/v1/status"] = 502 to ""
+        screenVisible()
+        advanceTimeBy(ChaparViewModel.SERVER_SECOND_TRY_MS + 1)
+        assertEquals(ServerStatus.UNREACHABLE, state.server)
+    }
+
+    @Test
+    fun aFailedConnectNamesTheServerInsteadOfAnErrorMessage() = runTest(dispatcher) {
+        vm.refresh()
+        advanceUntilIdle()
+        serverDown = true
+        vm.toggleConnection()
+        advanceUntilIdle()
+        assertEquals(ConnectionState.Disconnected, state.connection)
+        assertEquals(ServerStatus.UNREACHABLE, state.serverProblem)
+        assertEquals(emptyList<Int>(), platform.errors)
+    }
+
+    @Test
+    fun aFailedConnectWithAHealthyServerStillShowsItsOwnError() = runTest(dispatcher) {
+        serverSays("ok")
+        routes["POST" to "/api/v1/connect"] = 503 to """{"error":"node_unavailable"}"""
+        vm.refresh()
+        advanceUntilIdle()
+        vm.toggleConnection()
+        advanceUntilIdle()
+        assertNull(state.serverProblem)
+        assertEquals(1, platform.errors.size)
+    }
+
+    @Test
+    fun connectAsksTheServerAtOnceAndNamesTheProblemWhileConnecting() = runTest(dispatcher) {
+        serverSays("ok")
+        vm.refresh()
+        advanceUntilIdle()
+        screenVisible()
+        val asked = statusQuestions
+        serverSays("maintenance")
+        vm.toggleConnection()
+        runCurrent()
+        assertEquals(asked + 1, statusQuestions)
+        assertEquals(ConnectionState.Connecting, state.connection)
+        assertEquals(ServerStatus.MAINTENANCE, state.serverProblem)
+    }
+
+    @Test
+    fun aVpnThatWorksIsNeverCalledBroken() {
+        val trouble = ChaparUiState(server = ServerStatus.TROUBLE, connection = ConnectionState.Connected)
+        assertNull(trouble.copy(tunnel = TunnelHealth.OK).serverProblem)
+        assertNull(trouble.copy(tunnel = TunnelHealth.UNKNOWN).serverProblem)
+        assertEquals(ServerStatus.TROUBLE, trouble.copy(tunnel = TunnelHealth.DEAD).serverProblem)
+        assertEquals(ServerStatus.TROUBLE, trouble.copy(connection = ConnectionState.Failed(null)).serverProblem)
+        assertNull(trouble.copy(connection = ConnectionState.Disconnecting).serverProblem)
     }
 
     private fun lastReportLine() = diagnosticsStore.lines.last().substringAfter("  ")

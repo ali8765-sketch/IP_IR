@@ -1,5 +1,7 @@
 package com.v2ray.ang.ui.chapar
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.v2ray.ang.AngApplication
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.LauncherManager
@@ -33,6 +35,9 @@ interface ChaparPlatform {
 
     /** Asks the daemon for the bytes moved so far; the answer is a Traffic event, or none when no core runs. */
     fun queryTraffic()
+
+    /** Whether Android has checked that the phone's own connection reaches the internet. Asks nobody. */
+    fun phoneHasInternet(): Boolean
 
     fun stopVpn()
 
@@ -76,6 +81,13 @@ class AndroidChaparPlatform(private val app: AngApplication) : ChaparPlatform {
     }
 
     override fun queryTraffic() = MessageHelper.sendMsg2Service(app, AppConfig.MSG_TRAFFIC, "")
+
+    override fun phoneHasInternet(): Boolean {
+        // Chapar is outside its own VPN, so its active network is the phone's Wi-Fi or mobile data.
+        val connectivity = app.getSystemService(ConnectivityManager::class.java) ?: return true
+        return connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    }
 
     override fun stopVpn() = LauncherManager.stopService(app)
 

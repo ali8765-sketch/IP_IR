@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Chapar screen, in English and Persian (values-fa; D-057). Plain words: never "VLESS", "config", or "server". -->
+<!-- Chapar screen, in English and Persian (values-fa; D-057). Plain words: never "VLESS" or "config". -->
 <resources>
     <string name="chapar_settings">Settings</string>
 
@@ -11,8 +11,19 @@
     <string name="chapar_failed_hint">Check your internet connection and try again.</string>
     <string name="chapar_status_checking">Checking the connection…</string>
     <string name="chapar_status_no_internet">Connected, but the internet does not respond</string>
-    <string name="chapar_no_internet_hint">The VPN stays on and nothing leaves outside it. Check your phone\'s internet, then try again.</string>
+    <string name="chapar_no_internet_hint">Check your phone\'s internet, then try again.</string>
+    <string name="chapar_vpn_stays_on">The VPN stays on and nothing leaves outside it.</string>
     <string name="chapar_action_retry">Try again</string>
+
+    <!-- What is known about our server (D-089). -->
+    <string name="chapar_server_online">Our server is online</string>
+    <string name="chapar_server_maintenance">Our server is under repair</string>
+    <string name="chapar_server_maintenance_hint">We are repairing or updating it. Try again in a few minutes.</string>
+    <string name="chapar_server_trouble">Temporary problem on our server</string>
+    <string name="chapar_server_trouble_hint">Its connection to Iran is down, so sites may be slow or not open. Your phone is fine. Try again in a few minutes.</string>
+    <string name="chapar_server_unreachable">Our server does not answer</string>
+    <string name="chapar_server_unreachable_hint">Your phone has internet, but our server does not answer. It may be under repair or being updated. Try again in a few minutes.</string>
+    <string name="chapar_server_phone_offline">Your phone has no internet</string>
 
     <!-- A newer version of the app (D-086). -->
     <string name="chapar_update_title">Chapar %1$s is ready</string>
