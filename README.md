@@ -3,8 +3,7 @@
 **Download:** [chapar.deepimpact.tech](https://chapar.deepimpact.tech/download), or the
 [latest release](https://github.com/ali8765-sketch/IP_IR/releases/latest) here on GitHub.
 
-There is also an app for Windows and Ubuntu: [chapar-desktop](https://github.com/ali8765-sketch/chapar-desktop).
-One phone and one computer can be connected at the same time with the same account.
+Chapar is an Android app only. One phone can be connected at a time with an account; a second phone disconnects the first.
 
 ## In short
 
@@ -58,7 +57,7 @@ An outside code audit and what we changed after it: [AUDIT-FIXES.md](AUDIT-FIXES
 - All your web traffic leaves through our server in Iran, so every website sees an Iranian address. Sites that are
   blocked in Iran, such as YouTube, Instagram, and Telegram, do not open, and Iran's network can see which sites
   you visit (not what you do on them).
-- Versions before 0.1.7 also had a Tor mode. It is now only in the app for Windows and Ubuntu.
+- Versions before 0.1.7 also had a Tor mode. This app no longer has one.
 - You can pick apps that should skip the VPN.
 
 ## What the app sends, and to whom
