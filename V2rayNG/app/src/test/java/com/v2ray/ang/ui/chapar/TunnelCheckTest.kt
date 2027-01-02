@@ -25,6 +25,7 @@ private class Rig(scope: CoroutineScope) {
     )
 
     fun answer(ok: Boolean) = check.onResult(requests.last(), ok)
+    fun answerIranOnly() = check.onResult(requests.last(), ok = true, iranOnly = true)
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -41,6 +42,25 @@ class TunnelCheckTest {
         assertEquals(listOf(TunnelHealth.CHECKING, TunnelHealth.OK), rig.shown)
         assertEquals(0, rig.reloads)
         assertEquals(emptyList<ChaparEvent>(), rig.events)
+    }
+
+    @Test
+    fun onlyIranianSitesAnsweringIsNotADeadTunnelAndIsAskedAgain() = runTest {
+        val rig = Rig(backgroundScope)
+        rig.check.onConnected()
+        runCurrent()
+        rig.answerIranOnly()
+        runCurrent()
+        assertEquals(TunnelHealth.IRAN_ONLY, rig.shown.last())
+        assertEquals(0, rig.reloads) // a reload would only cut the sites that do open
+        assertEquals(listOf(ChaparEvent.TUNNEL_IRAN_ONLY), rig.events)
+        rig.check.onStillRunning() // the screen came back a moment later
+        runCurrent()
+        assertEquals(2, rig.requests.size)
+        assertEquals(TunnelHealth.IRAN_ONLY, rig.shown.last()) // no flicker while asking
+        rig.answer(true)
+        runCurrent()
+        assertEquals(TunnelHealth.OK, rig.shown.last())
     }
 
     @Test

@@ -53,12 +53,14 @@ An outside code audit and what we changed after it: [AUDIT-FIXES.md](AUDIT-FIXES
 - After connecting, it shows the city of our server, the country websites see, and your download and upload.
 - It opens in English; Persian is in Settings, Language.
 - After connecting, it checks that the internet really answers through the VPN. If it does not, the app reconnects
-  once by itself and then tells you. The VPN stays on meanwhile, so nothing leaves outside it.
+  once by itself and then tells you. The VPN stays on meanwhile, so nothing leaves outside it. If only Iranian websites
+  answer, because Iran is cut off from the rest of the internet, it says so and stays connected.
 - All your web traffic leaves through our server in Iran, so every website sees an Iranian address. Sites that are
   blocked in Iran, such as YouTube, Instagram, and Telegram, do not open, and Iran's network can see which sites
   you visit (not what you do on them).
 - Versions before 0.1.7 also had a Tor mode. This app no longer has one.
-- You can pick apps that should skip the VPN.
+- You can pick apps that should skip the VPN. Our own website (only that name, over HTTPS) opens without the VPN, so that
+  the app reaches our server when the connection to Iran is down (`ChaparRouting.kt`).
 
 ## What the app sends, and to whom
 
@@ -71,6 +73,7 @@ The app talks to these places. You can check each one in the code under
 | Our API (HTTPS only) | `POST /api/v1/auth/google`: the sign-in token from Google and your nickname. The server checks the token, uses the email address once to check it is a verified Gmail address, and stores a hash of your Google account ID, your nickname, and what the [privacy policy](https://chapar.deepimpact.tech/privacy) lists (usage of the month, connection keys, sessions, messages you send). `GET /api/v1/me`: your account status and usage. `POST /api/v1/connect`: a fresh connection key every time you connect. `POST /api/v1/feedback`: only when you send a message from Settings, its text, its kind (problem, idea, other), and, only if you tick the box, the connection report. `POST /api/v1/logout` and `DELETE /api/v1/me`: sign out and delete your account. `GET /api/v1/status`: one word, whether the service works or is under repair; asked while the app is on your screen, without your account or anything about you. | `ChaparApi.kt`, `ChaparRepository.kt` |
 | Our VPN server | Your traffic, encrypted (VLESS + REALITY, TLS 1.3). | the Xray core |
 | Google, **through the VPN** | The connection check: an empty test page (`generate_204`) after you connect or change networks, and when you come back to the app after more than five minutes. Google sees the VPN's exit address, not yours. | `TunnelCheck.kt`, `CoreServiceManager.kt` |
+| Digikala (an Iranian shop), **through the VPN** | Only when Google's page does not answer: its public `robots.txt`, to see whether Iranian websites still open. It sees the VPN's exit address, not yours. | `TunnelMeasure.kt` |
 | Cloudflare, **through the VPN** | After a passed check: its trace page (`/cdn-cgi/trace`), to show you which country websites see. Cloudflare sees the VPN's exit address, not yours. The app reads only the country and does not store it. | `ChaparExit.kt` |
 | Chapar's website | When you open the app (at most once an hour) and once a day: `/version.json`, the number of the newest version. Nothing about you or your account is sent. | `ChaparUpdate.kt`, `ChaparUpdateWorker.kt` |
 
@@ -86,8 +89,8 @@ Name lookups (DNS), so you know who sees them:
 The app accepts connection settings only from our own API, only for our own server, and only with REALITY
 and the exact settings our server sends; anything that would turn off encryption or certificate checks, or
 send traffic to another host, is refused (`ChaparLinks.kt`, tested in `ChaparLinksTest.kt`). It does not
-accept links, QR codes, or subscriptions from anywhere else. The server names its two links `Chapar-Iran`
-and `Chapar-Tor`; this app checks the second one and leaves it out (`ChaparLinks.kt`).
+accept links, QR codes, or subscriptions from anywhere else. The server names its link
+`Chapar-Iran`; an old `Chapar-Tor` link is checked and left out (`ChaparLinks.kt`).
 
 It does **not** contain analytics, ads, trackers, or crash reporting, and it turns the core's connection log
 off (`CoreConfigManager.kt`). The "Report a problem" screen shows fixed texts on your phone
@@ -123,7 +126,7 @@ The first commit of this repository's own work sits directly on top of v2rayNG's
 
 - New: the Chapar screens and logic in `ui/chapar/` (sign-in, connect, traffic, settings, apps that skip the VPN),
   their tests in `src/test/.../ui/chapar/`, `handler/ChaparRouting.kt` (tested against the shipped preset in
-  `ChaparRoutingTest.kt`), `handler/ChaparMux.kt`, `handler/ChaparExit.kt`, `handler/SocksSession.kt`, `strings_chapar.xml`, the icon, and the build settings
+  `ChaparRoutingTest.kt`), `handler/ChaparMux.kt`, `handler/ChaparExit.kt`, `handler/SocksSession.kt`, `core/TunnelMeasure.kt`, `service/TunnelConfigFile.kt`, `strings_chapar.xml`, the icon, and the build settings
   in `chapar.local.properties.example`.
 - Turned off for safety: importing links, QR codes, and URL schemes from other apps (those screens are no longer
   exported, and the camera permission is gone); starting at boot; exported broadcast receivers; cloud backup of
@@ -133,7 +136,8 @@ The first commit of this repository's own work sits directly on top of v2rayNG's
 - Changed: the local SOCKS port is random and password-protected, and the core opens it before the tunnel
   connects to it; the core's access log is off; the core's config is never written to a file, and the
   tunnel's config file (which holds the local SOCKS password) is deleted five seconds after the tunnel
-  starts; the connection test asks no third party for the address, only Cloudflare for the country, through the VPN; core starts, stops, and reloads run
+  starts; the connection test asks no third party for the address, only Cloudflare for the country, through the VPN;
+  the interface stays up and holds the traffic while the core reloads; core starts, stops, and reloads run
   one at a time; the routing sends everything through the VPN except apps you choose.
 - Removed upstream files that do not apply to Chapar: the v2rayNG privacy policy, store metadata, and CI
   workflows. Upstream's agent guide is kept as [AGENTS.md](AGENTS.md) with a Chapar section on top; the

@@ -25,6 +25,7 @@ enum class ChaparEvent(val text: String) {
     TUNNEL_OK("Internet through the VPN works"),
     TUNNEL_RELOAD("No internet through the VPN; reconnecting once"),
     TUNNEL_DEAD("Still no internet through the VPN"),
+    TUNNEL_IRAN_ONLY("Only Iranian websites answer through the VPN"),
     DISCONNECTED("Disconnected"),
     START_FAILED("Connection failed to start"),
     PROFILE_MISSING("Not started: the server sent no link for Iran"),

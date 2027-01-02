@@ -11,6 +11,7 @@
     <string name="chapar_failed_hint">لطفاً اینترنت گوشی خود را بررسی کنید و دوباره تلاش کنید.</string>
     <string name="chapar_status_checking">در حال بررسی اتصال…</string>
     <string name="chapar_status_no_internet">اتصال برقرار است، اما اینترنت پاسخ نمی‌دهد</string>
+    <string name="chapar_iran_only_hint">اتصال برقرار است، اما دسترسی به سایت‌های خارجی از ایران قطع می‌باشد. برای باز کردن سایت‌های دیگر، لطفاً ابتدا اتصال را قطع کنید.</string>
     <string name="chapar_no_internet_hint">لطفاً اینترنت گوشی خود را بررسی کنید و دوباره تلاش کنید.</string>
     <string name="chapar_vpn_stays_on">VPN روشن می‌ماند و چیزی بیرون از آن فرستاده نمی‌شود.</string>
     <string name="chapar_action_retry">تلاش دوباره</string>

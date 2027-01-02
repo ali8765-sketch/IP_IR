@@ -76,6 +76,7 @@ class ChaparViewModel(
     private var pendingIdToken: String? = null
 
     private var connectJob: Job? = null
+    private var connectAttempts = 0
     private var updateJob: Job? = null
     private var updateCheckedAt: Long? = null
     private var watchdog: Job? = null
@@ -215,7 +216,8 @@ class ChaparViewModel(
         when (event) {
             MainServiceEvent.StateStartSuccess -> if (connected) tunnelCheck.onConnected()
             MainServiceEvent.StateRunning -> if (connected) tunnelCheck.onStillRunning()
-            is MainServiceEvent.MeasureDelayResult -> tunnelCheck.onResult(event.requestId, event.result.delayMillis >= 0)
+            is MainServiceEvent.MeasureDelayResult -> 
+                tunnelCheck.onResult(event.requestId, event.result.delayMillis >= 0, event.result.iranOnly)
             is MainServiceEvent.MeasureDelayCancelled -> tunnelCheck.onCancelled(event.requestId)
             MainServiceEvent.StateStopSuccess,
             MainServiceEvent.StateNotRunning,
@@ -327,6 +329,7 @@ class ChaparViewModel(
         startSent = false
         _uiState.update { it.copy(connection = ConnectionState.Connecting) }
         serverChecks.trySend(Unit)
+        val attempt = ++connectAttempts
         connectJob = viewModelScope.launch {
             var starting = false
             try {
@@ -349,7 +352,8 @@ class ChaparViewModel(
                 }
                 handleConnectFailure(outcome)
             } finally {
-                if (!starting) _uiState.update {
+                // A cancelled attempt may end long after the next one began; that one owns the screen by then.
+                if (!starting && attempt == connectAttempts) _uiState.update {
                     if (it.connection == ConnectionState.Connecting) it.copy(connection = ConnectionState.Disconnected) else it
                 }
             }
@@ -597,6 +601,7 @@ class ChaparViewModel(
                     TunnelHealth.OK -> "connected, internet works"
                     TunnelHealth.CHECKING -> "connected, checking"
                     TunnelHealth.DEAD -> "connected, no internet"
+                    TunnelHealth.IRAN_ONLY -> "connected, only Iranian websites"
                     TunnelHealth.UNKNOWN -> "connected"
                 }
                 ConnectionState.Connecting -> "connecting"

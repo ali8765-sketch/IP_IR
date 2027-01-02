@@ -842,7 +842,8 @@ private fun HomeContent(state: ChaparUiState, account: AccountState.SignedIn, on
             ConnectionState.Connected -> when (state.tunnel) {
                 TunnelHealth.CHECKING -> R.string.chapar_status_checking
                 TunnelHealth.DEAD -> R.string.chapar_status_no_internet
-                TunnelHealth.UNKNOWN, TunnelHealth.OK -> R.string.chapar_status_connected
+                // IRAN_ONLY is a working connection: the title stays, the notice below the button explains (D-092).
+                TunnelHealth.UNKNOWN, TunnelHealth.OK, TunnelHealth.IRAN_ONLY -> R.string.chapar_status_connected
             }
             ConnectionState.Disconnecting -> R.string.chapar_status_disconnecting
             is ConnectionState.Failed -> R.string.chapar_status_failed
@@ -863,7 +864,7 @@ private fun HomeContent(state: ChaparUiState, account: AccountState.SignedIn, on
                         ConnectionState.Connected -> when (state.tunnel) {
                             TunnelHealth.DEAD -> MaterialTheme.colorScheme.error
                             TunnelHealth.CHECKING -> LocalChaparColors.current.sun
-                            TunnelHealth.UNKNOWN, TunnelHealth.OK -> LocalChaparColors.current.ok
+                            TunnelHealth.UNKNOWN, TunnelHealth.OK, TunnelHealth.IRAN_ONLY -> LocalChaparColors.current.ok
                         }
                         ConnectionState.Connecting, ConnectionState.Disconnecting -> LocalChaparColors.current.sun
                         is ConnectionState.Failed -> MaterialTheme.colorScheme.error
@@ -914,23 +915,27 @@ private fun HomeContent(state: ChaparUiState, account: AccountState.SignedIn, on
             Spacer(Modifier.height(16.dp))
             Notice(stringResource(problem?.let(::serverHint) ?: R.string.chapar_failed_hint))
         }
-        if (connection == ConnectionState.Connected && state.tunnel == TunnelHealth.DEAD) {
+        val iranOnly = state.tunnel == TunnelHealth.IRAN_ONLY
+        if (connection == ConnectionState.Connected && (iranOnly || state.tunnel == TunnelHealth.DEAD)) {
+            val textColor = if (iranOnly) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer
             Spacer(Modifier.height(16.dp))
             Surface(
-                color = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                color = if (iranOnly) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
+                contentColor = textColor,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                     Text(
-                        text = stringResource(R.string.chapar_vpn_stays_on) + " " +
-                            stringResource(problem?.let(::serverHint) ?: R.string.chapar_no_internet_hint),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = if (iranOnly) stringResource(R.string.chapar_iran_only_hint) else
+                            stringResource(R.string.chapar_vpn_stays_on) + " " +
+                                stringResource(problem?.let(::serverHint) ?: R.string.chapar_no_internet_hint),
+                        style = paragraphStyle(),
+                        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
                     )
                     TextButton(
                         onClick = { onAction(ChaparAction.RetryTunnelCheck) },
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer),
+                        colors = ButtonDefaults.textButtonColors(contentColor = textColor),
                         modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp),
                     ) { Text(stringResource(R.string.chapar_action_retry)) }
                 }
@@ -944,10 +949,7 @@ private fun HomeContent(state: ChaparUiState, account: AccountState.SignedIn, on
         Glass {
             Text(
                 text = stringResource(R.string.chapar_iran_note),
-                // Both edges straight; hyphens keep the gaps between words small on a narrow phone.
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    textAlign = TextAlign.Justify, lineBreak = LineBreak.Paragraph, hyphens = Hyphens.Auto
-                ),
+                style = paragraphStyle(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
             )
@@ -1087,6 +1089,12 @@ private fun DrawScope.drawDawn(colors: List<Color>, filled: Float) {
         if (from < end) drawRing(color, from, minOf(step, end - from) + 0.4f, StrokeCap.Butt)
     }
 }
+
+/** Longer texts: both edges straight; hyphens keep the gaps between words small on a narrow phone. */
+@Composable
+private fun paragraphStyle() = MaterialTheme.typography.bodyMedium.copy(
+    textAlign = TextAlign.Justify, lineBreak = LineBreak.Paragraph, hyphens = Hyphens.Auto
+)
 
 /** While connected: a welcome to the city of the exit, the speed now, and the totals of this connection (D-080). */
 @Composable

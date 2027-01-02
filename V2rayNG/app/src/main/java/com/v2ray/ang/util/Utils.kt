@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.LocaleList
-import android.provider.Settings
 import android.util.Base64
 import android.util.Patterns
 import android.webkit.URLUtil
@@ -19,6 +18,7 @@ import java.net.ServerSocket
 import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
+import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -354,15 +354,20 @@ object Utils {
         }
     }
 
+    /** Chapar: 32 random bytes, new in every process. */
+    internal fun newXudpKey(): ByteArray = ByteArray(32).also { SecureRandom().nextBytes(it) }
+
     /**
-     * Get the device ID for XUDP base key.
+     * Get the XUDP base key, from which the core makes the numbers of its UDP sessions.
      *
-     * @return The device ID for XUDP base key.
+     * Chapar: upstream used the text "android_id" (the name of the setting, not its value), the same on every
+     * phone, so those numbers could be worked out by others. They need to be stable only while the app runs.
+     *
+     * @return The XUDP base key.
      */
     fun getDeviceIdForXUDPBaseKey(): String {
         return try {
-            val androidId = Settings.Secure.ANDROID_ID.toByteArray(Charsets.UTF_8)
-            Base64.encodeToString(androidId.copyOf(32), Base64.NO_PADDING.or(Base64.URL_SAFE))
+            Base64.encodeToString(newXudpKey(), Base64.NO_PADDING.or(Base64.URL_SAFE))
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to generate device ID", e)
             ""

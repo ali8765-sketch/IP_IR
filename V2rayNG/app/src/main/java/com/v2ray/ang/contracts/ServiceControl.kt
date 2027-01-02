@@ -44,4 +44,18 @@ interface ServiceControl {
      * @return The new interface, or null if there is none to replace or it could not be replaced.
      */
     fun rebuildInterface(): ParcelFileDescriptor? = null
+
+    /**
+     * Chapar: stops the separate packet tunnel while the core is replaced. The VPN interface stays up.
+     *
+     * @return True if a tunnel ran and [resumeTunnel] has to follow; false if this run mode has none.
+     */
+    fun pauseTunnel(): Boolean = false
+
+    /**
+     * Chapar: starts the tunnel again with the current local port and login, after the core has bound the port.
+     *
+     * @return False if it did not start. True also when the VPN is being stopped and needs no tunnel any more.
+     */
+    fun resumeTunnel(): Boolean = true
 }

@@ -8,4 +8,6 @@ data class ConnectionTestResult(
     val errorMessage: String = "",
     val country: String? = null,
     val ipAddress: String? = null,
+    /** Chapar: only the Iranian test site answered, the foreign ones did not. */
+    val iranOnly: Boolean = false,
 ) : Serializable

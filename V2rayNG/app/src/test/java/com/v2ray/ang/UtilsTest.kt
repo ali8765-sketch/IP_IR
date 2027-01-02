@@ -46,6 +46,14 @@ class UtilsTest {
     }
 
     @Test
+    fun theKeyForUdpSessionsIsRandomAndNotTheSameOnEveryPhone() {
+        val first = Utils.newXudpKey()
+        assertEquals(32, first.size)
+        assertFalse(first.contentEquals(Utils.newXudpKey()))
+        assertFalse(first.contentEquals("android_id".toByteArray().copyOf(32)))
+    }
+
+    @Test
     fun test_IsIpInCidr() {
         assertTrue(Utils.isIpInCidr("192.168.1.1", "192.168.1.0/24"))
         assertTrue(Utils.isIpInCidr("192.168.1.254", "192.168.1.0/24"))

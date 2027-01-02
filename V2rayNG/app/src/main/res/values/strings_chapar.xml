@@ -11,6 +11,7 @@
     <string name="chapar_failed_hint">Check your internet connection and try again.</string>
     <string name="chapar_status_checking">Checking the connection…</string>
     <string name="chapar_status_no_internet">Connected, but the internet does not respond</string>
+    <string name="chapar_iran_only_hint">Connected, but access to foreign websites from Iran is cut off. To open other websites, disconnect first.</string>
     <string name="chapar_no_internet_hint">Check your phone\'s internet, then try again.</string>
     <string name="chapar_vpn_stays_on">The VPN stays on and nothing leaves outside it.</string>
     <string name="chapar_action_retry">Try again</string>

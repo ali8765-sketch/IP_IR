@@ -491,6 +491,21 @@ class ChaparViewModelTest {
     }
 
     @Test
+    fun connectRightAfterACancelIsNotTakenBack() = runTest(dispatcher) {
+        vm.refresh()
+        advanceUntilIdle()
+        serverDown = true
+        vm.toggleConnection()
+        runCurrent() // the first Connect fails and waits before it asks the server again
+        vm.toggleConnection() // cancel
+        serverDown = false
+        vm.toggleConnection() // and connect again at once, before the cancelled one has ended
+        advanceUntilIdle()
+        assertEquals(ConnectionState.Connecting, state.connection)
+        assertTrue(vm.startStillWanted())
+    }
+
+    @Test
     fun aMalformedAccountAnswerDoesNotCrashTheScreen() = runTest(dispatcher) {
         routes["GET" to "/api/v1/me"] = 200 to me.replace("\"used_bytes\":0", "\"used_bytes\":\"n/a\"")
         vm.refresh()

@@ -17,6 +17,18 @@ import java.io.File
  */
 class ChaparRoutingTest {
 
+    @Test
+    fun onlyOurOwnWebsiteIsOpenedWithoutTheVpn() {
+        val rule = ChaparRouting.ownSiteRule("https://app.example.com/")!!
+        assertEquals(listOf("full:app.example.com"), rule.domain)
+        assertEquals("443", rule.port)
+        assertEquals("tcp", rule.network)
+        assertEquals(AppConfig.TAG_DIRECT, rule.outboundTag)
+        assertNull(rule.ip)
+        assertNull(ChaparRouting.ownSiteRule(""))
+        assertNull(ChaparRouting.ownSiteRule("not an address"))
+    }
+
     // Unit tests run with the app module as the working directory.
     private val preset: List<RulesetItem> =
         Gson().fromJson(File("src/main/assets/custom_routing_chapar").readText(), Array<RulesetItem>::class.java).toList()

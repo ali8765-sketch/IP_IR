@@ -246,6 +246,15 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
     }
 
+    override fun pauseTunnel(): Boolean = synchronized(interfaceLock) {
+        val tunnel = tun2SocksService ?: return false
+        tunnel.stopTun2Socks() // returns when nothing reads the interface any more
+        tun2SocksService = null
+        true
+    }
+
+    override fun resumeTunnel(): Boolean = synchronized(interfaceLock) { if (isRunning) runTun2socks() else true }
+
     /**
      * Configures the basic network settings for the VPN.
      * This includes IP addresses, routing rules, and DNS servers.

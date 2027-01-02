@@ -1,7 +1,10 @@
 package com.v2ray.ang.handler
 
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.dto.V2rayConfig.RoutingBean.RulesBean
 import com.v2ray.ang.dto.entities.RulesetItem
+import java.net.URI
+import java.net.URISyntaxException
 
 /**
  * Chapar's routing preset and the rules for moving an install to it (kept free of Android so they
@@ -47,6 +50,21 @@ object ChaparRouting {
 
     /** True for the domestic (China) DNS server upstream stores as default; the migration replaces it. */
     fun isLegacyDomesticDns(stored: String?): Boolean = stored == LEGACY_DOMESTIC_DNS
+
+    /**
+     * Chapar's own website is opened from the phone's own connection: our server does not let VPN traffic reach
+     * itself, so with the VPN on the "Update" button opened a page that never loaded. That server sees the phone's
+     * address anyway, because the VPN connects to it. Only HTTPS to exactly this name; null without a name.
+     */
+    fun ownSiteRule(apiUrl: String): RulesBean? {
+        val host = try {
+            URI(apiUrl).host
+        } catch (_: URISyntaxException) {
+            null
+        }
+        if (host.isNullOrBlank()) return null
+        return RulesBean(domain = listOf("full:$host"), port = "443", network = "tcp", outboundTag = AppConfig.TAG_DIRECT)
+    }
 
     private const val LEGACY_DOMESTIC_DNS = "223.5.5.5"
 

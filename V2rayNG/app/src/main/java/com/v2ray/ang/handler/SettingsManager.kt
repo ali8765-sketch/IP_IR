@@ -30,6 +30,8 @@ import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
 
 object SettingsManager {
 
@@ -325,15 +327,25 @@ object SettingsManager {
                 ?.filter { !File(extFolder, it).exists() }
                 ?.forEach {
                     val target = File(extFolder, it)
-                    assets.open(it).use { input ->
-                        FileOutputStream(target).use { output ->
-                            input.copyTo(output)
-                        }
-                    }
+                    assets.open(it).use { input -> copyWhole(input, target) }
                     LogUtil.i(AppConfig.TAG, "Copied from apk assets folder to ${target.absolutePath}")
                 }
         } catch (e: Exception) {
             LogUtil.e(ANG_PACKAGE, "asset copy failed", e)
+        }
+    }
+
+    /**
+     * Chapar: gives the file its name only when it is complete. A copy that was cut off used to keep the name,
+     * was never copied again, and the core could not start with half a file.
+     */
+    internal fun copyWhole(input: InputStream, target: File) {
+        val part = File.createTempFile(target.name, ".part", target.parentFile)
+        try {
+            FileOutputStream(part).use { output -> input.copyTo(output) }
+            if (!part.renameTo(target)) throw IOException("could not rename ${part.name}")
+        } finally {
+            part.delete() // gone already after a successful copy
         }
     }
 

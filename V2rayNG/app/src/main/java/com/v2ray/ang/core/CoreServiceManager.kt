@@ -307,8 +307,15 @@ object CoreServiceManager {
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload start...")
 
             queryAllOutboundTrafficStats() // Chapar: the counters end with this core; keep them in the totals
+            // Chapar: while no core runs, another app could take the local port and receive the tunnel's traffic
+            // and login. So the tunnel rests meanwhile (the VPN interface stays up: traffic waits, it does not
+            // leave another way), and the new core gets a new port and login, as with every start.
+            val control = serviceControl?.get()
+            val resting = control?.pauseTunnel() == true
             coreController.stopLoop()
+            if (resting) SettingsManager.refreshRuntimeSocksPort()
             launchCore(service, tunFd, isReload = true)
+            if (resting && !control.resumeTunnel()) error("The tunnel did not start again")
 
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload finished")
             Reload.DONE
@@ -426,28 +433,15 @@ object CoreServiceManager {
 
         connectionTestScope.coroutineContext.cancelChildren()
         connectionTestScope.launch {
-            var time = -1L
-            var errorStr = ""
-
-            try {
-                time = coreController.measureDelay(SettingsManager.getDelayTestUrl())
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to measure delay", e)
-                errorStr = e.message?.substringAfter("\":").orEmpty()
-            }
-            if (time == -1L) {
+            val result = measureTunnel(
+                SettingsManager.getDelayTestUrl(), SettingsManager.getDelayTestUrl(true), AppConfig.IRAN_TEST_URL
+            ) { url ->
                 ensureActive()
-                try {
-                    time = coreController.measureDelay(SettingsManager.getDelayTestUrl(true))
-                } catch (e: Exception) {
-                    LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to measure delay", e)
-                    errorStr = e.message?.substringAfter("\":").orEmpty()
-                }
+                coreController.measureDelay(url)
             }
 
             ensureActive()
             // Chapar: the result goes out first; the country lookup below must not delay "Connected".
-            val result = ConnectionTestResult(delayMillis = time, errorMessage = errorStr)
             withContext(Dispatchers.Main.immediate) {
                 if (isRunning()) {
                     MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_RESULT, result, requestId)
@@ -455,7 +449,7 @@ object CoreServiceManager {
                     MessageHelper.sendMsg2UI(service, AppConfig.MSG_MEASURE_DELAY_CANCEL, "", requestId)
                 }
             }
-            if (time >= 0) {
+            if (result.delayMillis >= 0) {
                 val exit = ChaparExit.lookUp()
                 ensureActive()
                 MessageHelper.sendMsg2UI(service, AppConfig.MSG_EXIT_COUNTRY, exit)
@@ -640,7 +634,10 @@ object CoreServiceManager {
                     }
                 }
 
-                AppConfig.MSG_TRAFFIC -> sendTraffic()
+                AppConfig.MSG_TRAFFIC -> {
+                    if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
+                    sendTraffic()
+                }
 
                 AppConfig.MSG_MEASURE_DELAY -> {
                     if (isOrderedBroadcast) resultCode = Activity.RESULT_OK

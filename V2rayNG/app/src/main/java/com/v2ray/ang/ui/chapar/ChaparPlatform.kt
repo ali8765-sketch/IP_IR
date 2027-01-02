@@ -80,7 +80,12 @@ class AndroidChaparPlatform(private val app: AngApplication) : ChaparPlatform {
         }
     }
 
-    override fun queryTraffic() = MessageHelper.sendMsg2Service(app, AppConfig.MSG_TRAFFIC, "")
+    override fun queryTraffic() {
+        // Asked every second while the screen says "Connected", so a daemon that died is noticed at once.
+        MessageHelper.sendMsg2ServiceForResult(app, AppConfig.MSG_TRAFFIC, "") { handled ->
+            if (!handled) local.trySend(MainServiceEvent.StateNotRunning)
+        }
+    }
 
     override fun phoneHasInternet(): Boolean {
         // Chapar is outside its own VPN, so its active network is the phone's Wi-Fi or mobile data.

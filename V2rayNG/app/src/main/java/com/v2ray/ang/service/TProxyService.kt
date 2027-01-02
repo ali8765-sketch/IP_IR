@@ -47,9 +47,8 @@ class TProxyService(
 //        LogUtil.i(AppConfig.TAG, "Starting HevSocks5Tunnel via JNI")
 
         val configContent = buildConfig()
-        val configFile = File(context.filesDir, "hev-socks5-tunnel.yaml").apply {
-            writeText(configContent)
-        }
+        val configFile = File(context.filesDir, "hev-socks5-tunnel.yaml")
+        val written = TunnelConfigFile.write(configFile, configContent)
 //        LogUtil.i(AppConfig.TAG, "Config file created: ${configFile.absolutePath}")
         // Chapar: the config holds the local SOCKS port and its per-start user name and password; never log it.
 
@@ -65,10 +64,11 @@ class TProxyService(
             false
         } finally {
             // Chapar: the file holds this start's SOCKS credentials. The tunnel reads it while starting,
-            // so remove it shortly afterwards instead of leaving it in the app's files.
+            // so remove it shortly afterwards instead of leaving it in the app's files. Not when a later start has
+            // written its own by then: that start may not have read it yet, and removes it itself.
             Thread {
                 Thread.sleep(5_000)
-                configFile.delete()
+                TunnelConfigFile.deleteIfStill(written, configFile)
             }.apply { isDaemon = true }.start()
         }
     }

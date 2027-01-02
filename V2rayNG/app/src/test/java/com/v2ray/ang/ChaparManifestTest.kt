@@ -45,6 +45,13 @@ class ChaparManifestTest {
     }
 
     @Test
+    fun noOtherAppCanPutItsOwnScreenIntoChaparsTask() {
+        val launcher = components().single { it.name == ".ui.chapar.ChaparActivity" }
+        assertTrue(launcher.hasAttributeNS(android, "taskAffinity"))
+        assertEquals("", launcher.getAttributeNS(android, "taskAffinity"))
+    }
+
+    @Test
     fun nothingStartsAtBootAndTheCameraIsNotRequested() {
         assertTrue(components().none { it.name.endsWith("BootReceiver") })
         val permissions = manifest.getElementsByTagName("uses-permission")

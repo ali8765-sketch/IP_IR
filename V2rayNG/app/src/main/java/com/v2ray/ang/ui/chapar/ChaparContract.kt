@@ -20,7 +20,12 @@ sealed interface ConnectionState {
  * Whether the internet answers through the VPN. Only meaningful while [ConnectionState.Connected]: that state
  * alone says that the core on the phone runs, not that traffic passes (D-068).
  */
-enum class TunnelHealth { UNKNOWN, CHECKING, OK, DEAD }
+enum class TunnelHealth {
+    UNKNOWN, CHECKING, OK, DEAD,
+
+    /** Iranian sites open, foreign ones do not: Iran's own connection abroad is down (D-092). */
+    IRAN_ONLY,
+}
 
 data class ChaparUiState(
     /** False until the stored profiles were read once; the screen shows nothing before that. */

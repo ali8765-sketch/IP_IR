@@ -28,7 +28,7 @@ class TunnelCheck(
     /** Monotonic milliseconds. */
     private val now: () -> Long,
 ) {
-    private enum class Answer { OK, FAILED, CANCELLED }
+    private enum class Answer { OK, IRAN_ONLY, FAILED, CANCELLED }
 
     private var health = TunnelHealth.UNKNOWN
     private var job: Job? = null
@@ -59,7 +59,7 @@ class TunnelCheck(
     /** The daemon still runs (the screen came back). Keeps the current text until the result is known. */
     fun onStillRunning() {
         if (job?.isActive == true || awaitingReload) return
-        if (health != TunnelHealth.DEAD) {
+        if (health != TunnelHealth.DEAD && health != TunnelHealth.IRAN_ONLY) {
             val last = lastSuccessAt
             if (last != null && now() - last <= STALE_MS) return
             reloadUsed = false
@@ -73,7 +73,8 @@ class TunnelCheck(
         begin(silent = false)
     }
 
-    fun onResult(requestId: String, ok: Boolean) = answer(requestId, if (ok) Answer.OK else Answer.FAILED)
+    fun onResult(requestId: String, ok: Boolean, iranOnly: Boolean = false) = 
+        answer(requestId, if (!ok) Answer.FAILED else if (iranOnly) Answer.IRAN_ONLY else Answer.OK)
 
     /** The daemon dropped the check because the core was being reloaded; this says nothing about the tunnel. */
     fun onCancelled(requestId: String) = answer(requestId, Answer.CANCELLED)
@@ -90,7 +91,7 @@ class TunnelCheck(
     }
 
     private fun begin(silent: Boolean) {
-        recovering = health == TunnelHealth.DEAD
+        recovering = health == TunnelHealth.DEAD || health == TunnelHealth.IRAN_ONLY
         stopWork()
         if (!silent) setHealth(TunnelHealth.CHECKING)
         runChecks()
@@ -107,12 +108,19 @@ class TunnelCheck(
     private fun runChecks() {
         job?.cancel()
         job = scope.launch {
+            val answer = check()
             when {
-                check() -> {
+                answer == Answer.OK -> {
                     lastSuccessAt = now()
                     if (recovering) record(ChaparEvent.TUNNEL_OK)
                     recovering = false
                     setHealth(TunnelHealth.OK)
+                }
+
+                // No reload: it would only cut the sites that do open, and the fault is not on this phone.
+                answer == Answer.IRAN_ONLY -> {
+                    if (health != TunnelHealth.IRAN_ONLY) record(ChaparEvent.TUNNEL_IRAN_ONLY)
+                    setHealth(TunnelHealth.IRAN_ONLY)
                 }
 
                 reloadUsed -> dead()
@@ -133,7 +141,7 @@ class TunnelCheck(
         }
     }
 
-    private suspend fun check(): Boolean {
+    private suspend fun check(): Answer {
         repeat(MAX_REQUESTS) { attempt ->
             if (attempt > 0) delay(CANCELLED_RETRY_MS)
             val id = UUID.randomUUID().toString()
@@ -141,13 +149,13 @@ class TunnelCheck(
             currentId = id
             pending = waiter
             request(id)
-            when (withTimeoutOrNull(ANSWER_TIMEOUT_MS) { waiter.await() }) {
-                Answer.OK -> return true
+            when (val answer = withTimeoutOrNull(ANSWER_TIMEOUT_MS) { waiter.await() }) {
+                Answer.OK, Answer.IRAN_ONLY -> return answer
                 Answer.CANCELLED -> Unit // ask again
-                Answer.FAILED, null -> return false
+                Answer.FAILED, null -> return Answer.FAILED
             }
         }
-        return false
+        return Answer.FAILED
     }
 
     private fun dead() {
@@ -162,7 +170,7 @@ class TunnelCheck(
     }
 
     internal companion object {
-        /** The daemon tries two addresses for at most 12 seconds each. */
+        /** The daemon needs less than that (measureTunnel: 17 seconds at most). */
         const val ANSWER_TIMEOUT_MS = 30_000L
         const val RELOAD_WAIT_MS = 45_000L
         const val CANCELLED_RETRY_MS = 2_000L
